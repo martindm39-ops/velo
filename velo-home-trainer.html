@@ -27,13 +27,13 @@ body.plein .v{font-size:13px;min-width:70px}
 <div style="padding:8px 8px 0"><div id="gt" style="text-align:center;font-weight:700">Cadence</div>
 <div style="position:relative;height:18px;background:#ffffff33;border-radius:9px;overflow:hidden;margin-top:4px"><div id="zone" style="position:absolute;top:0;bottom:0;width:12.5%;background:#3ccf6a;display:none"></div><div id="cur" style="position:absolute;top:0;bottom:0;width:5px;background:#ffd23f"></div></div></div>
 <div id="quiz" style="margin:6px 8px 0;background:#17324acc;padding:6px 10px;border-radius:8px;text-align:center"></div><div id="rep" style="display:flex;gap:8px;margin:6px 8px;pointer-events:auto"><button id="r0"></button><button id="r1"></button></div>
-<div style="padding:0 8px"><canvas id="live" width="720" height="170" style="width:100%;aspect-ratio:auto;background:#0003;border-radius:8px"></canvas><div style="font-size:13px"><span style="color:#ffd23f">● Cadence</span> <span style="color:#3ccf6a">● Objectif</span> <span style="color:#6cc4ff">● Vitesse</span></div></div>
+<div style="padding:0 8px"><canvas id="live" width="720" height="170" style="width:100%;aspect-ratio:auto;background:#0003;border-radius:8px"></canvas><div style="font-size:13px"><span style="color:#ffd23f">● Cadence</span> <span style="color:#3ccf6a">● Objectif</span> <span style="color:#6cc4ff">● Vitesse</span> <span style="color:#ff5a5a">● Cardio</span></div></div>
 <div style="padding:8px 8px 0"><canvas id="plan" width="720" height="110" style="width:100%;aspect-ratio:auto"></canvas><div id="next" style="font-size:14px;margin:4px 0 8px"></div></div>
 <div class="avant" style="padding:8px 8px 0"><label style="display:block;background:#fff;color:#17324a;border-radius:8px;padding:10px;text-align:center;margin-bottom:8px">Utiliser ma vidéo de route<input id="file" type="file" accept="video/*" style="display:none"></label></div>
-<div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
+<div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">❤ Cardio<b id="bpm">--</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
 <div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
 <div class="r"><select id="s"></select><select id="adj"><option value="-2">Très facile (-2)</option><option value="-1">Facile (-1)</option><option value="0" selected>Normal</option><option value="1">Dur (+1)</option><option value="2">Très dur (+2)</option></select></div>
-<div class="r"><button id="ble">Connecter le capteur</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
+<div class="r"><button id="ble">Connecter le capteur</button><button id="hr">Connecter le cardio</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
 <div class="r"><button id="fin">Terminer la séance</button></div><div class="r"><button id="tcx">Fichier Strava (TCX)</button></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -250,19 +250,25 @@ $("go").addEventListener?.("click",()=>{if(run)page(true)});
 $("demo").addEventListener?.("click",()=>page(true));
 [$("c").parentNode,$("quiz"),$("rep"),$("live").parentNode,$("gt").parentNode,$("kmh").parentNode?.parentNode,$("fin").parentNode].forEach(e=>e?.classList?.add("enrun"));
 $("gt").parentNode?.after?.($("kmh").parentNode.parentNode);
-[$("s").parentNode,$("tcx").parentNode,$("ble"),$("demo")].forEach(e=>e?.classList?.add("avant"));
+[$("s").parentNode,$("tcx").parentNode,$("ble"),$("hr"),$("demo")].forEach(e=>e?.classList?.add("avant"));
 function annonces(plan,i,b){if(!run||!b)return;
  const reste=Math.ceil(plan.slice(0,i+1).reduce((t,p)=>t+p[0]*60,0)-el);
  if(i!==bloc){bloc=i;beep(990,.5);const v=globalThis.speechSynthesis;if(v){const u=new SpeechSynthesisUtterance(b[3]+". Niveau "+b[1]+". Cadence "+b[2]);u.lang="fr-FR";v.cancel();v.speak(u)}}
  else if(reste<=3&&reste!==bip){bip=reste;beep(660,.15)}}
 let courbe=[],gt0=0;
 function graphe(){const c=$("live").getContext("2d"),n=Math.max(120,courbe.length);c.clearRect(0,0,720,200);
- c.font="20px system-ui";c.fillStyle="#ffffff99";for(const v of[30,60,90,120]){const y=195-v*1.5;c.fillRect(34,y,686,1);c.fillText(v,2,y+6)}
- [["o","#3ccf6a",3],["v","#6cc4ff",3],["c","#ffd23f",5]].forEach(([k,col,l])=>{c.strokeStyle=col;c.lineWidth=l;c.beginPath();
-  courbe.forEach((p,j)=>{const x=34+j/(n-1)*686,y=195-Math.min(125,p[k])*1.5;j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()})}
-function track(plan,i,b){annonces(plan,i,b);const now=Date.now();
- if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
- if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),c:Math.round(rpm),v:kmh||rpm*.33})}
+ c.font="20px system-ui";c.fillStyle="#ffffff99";for(const v of[40,80,120,160]){const y=165-v*.82;c.fillRect(34,y,686,1);c.fillText(v,2,y+6)}
+ [["o","#3ccf6a",3],["v","#6cc4ff",3],["c","#ffd23f",5],["h","#ff5a5a",4]].forEach(([k,col,l])=>{c.strokeStyle=col;c.lineWidth=l;c.beginPath();
+  courbe.forEach((p,j)=>{const x=34+j/(n-1)*686,y=165-Math.min(195,p[k]||0)*.82;j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()})}
+let bpm=0,vuH=0;
+$("hr").onclick=async()=>{if(!navigator.bluetooth){$("msg").textContent="Bluetooth indisponible ici : ouvrez l’application dans Chrome.";return}
+ try{const d=await navigator.bluetooth.requestDevice({filters:[{services:["heart_rate"]}]}),g=await d.gatt.connect(),
+  ch=await (await g.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+  await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);vuH=Date.now()});
+  $("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent="Cardio non connecté : "+e.message}};
+function track(plan,i,b){if(bpm&&Date.now()-vuH>5000)bpm=0;$("bpm").textContent=bpm||"--";annonces(plan,i,b);const now=Date.now();
+ if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({h:bpm,c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
+ if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
  if(!b)save();
  const c=$("plan").getContext("2d"),tot=plan.reduce((t,p)=>t+p[0],0);c.clearRect(0,0,720,110);let u=0;
  plan.forEach((p,k)=>{const w=p[0]/tot*720,h=p[1]*11;c.fillStyle=k<i?"#ffffff44":k==i?"#ffd23f":p[1]<4?"#3ccf6a":p[1]<6?"#f29a38":"#e0483e";c.fillRect(u,110-h,Math.max(2,w-2),h);u+=w});
@@ -272,7 +278,7 @@ function fichier(nom,type,txt){const a=document.createElement("a");a.href=URL.cr
 $("fin").onclick=()=>{page(false);save();score=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
 $("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
  const iso=t=>new Date(t).toISOString(),a=r[0],z=r[r.length-1];
- fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>0</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time><DistanceMeters>'+p.d+'</DistanceMeters><Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>')};
+ fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>0</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time><DistanceMeters>'+p.d+'</DistanceMeters>'+(p.h?'<HeartRateBpm><Value>'+p.h+'</Value></HeartRateBpm>':'')+'<Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>')};
 function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  if(demo){rpm=85;kmh=28}else{if(now-seenC>2500)rpm=0;if(now-seenW>2500)kmh=0}
  // en mode cadence, la vitesse est estimée (5,5 m par tour de pédale)
