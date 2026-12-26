@@ -12,17 +12,29 @@ div.r{display:flex;gap:8px;flex-wrap:wrap;padding:8px}
 button,select{font:inherit;padding:12px;border-radius:8px;border:0;flex:1;background:#fff;color:#17324a}
 button.go{background:#ffd23f;font-weight:700}
 #msg{padding:0 8px 8px;font-size:18px}
+body.plein canvas#c{aspect-ratio:auto;height:56vh}
+body:not(.plein) .enrun{display:none!important}
+body.plein .avant{display:none!important}
+body.plein .v b{font-size:24px}
+body.plein .v{font-size:13px;min-width:70px}
+#hud,#pts{display:inline-block!important;margin:0 4px 0 0!important;padding:2px 6px!important;font-size:11px;font-weight:600!important;background:#17324a99!important;vertical-align:top}
+#full{font-size:11px;padding:2px 8px!important}
 </style></head><body><main>
 <div style="position:relative"><canvas id="c"></canvas>
 <video id="vid" muted loop playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover"></video>
-<div style="position:absolute;top:8px;left:8px;right:8px;pointer-events:none"><div id="hud" style="display:inline-block;background:#17324acc;padding:6px 10px;border-radius:8px;font-weight:700"></div>
-<div id="quiz" style="margin-top:6px;background:#17324acc;padding:6px 10px;border-radius:8px;text-align:center"></div></div></div>
-<div style="padding:8px 8px 0"><label style="display:block;background:#fff;color:#17324a;border-radius:8px;padding:10px;text-align:center;margin-bottom:8px">Utiliser ma vidéo de route<input id="file" type="file" accept="video/*" style="display:none"></label><div id="gt" style="text-align:center;font-weight:700">Cadence</div>
+<div style="position:absolute;top:8px;left:8px;right:8px;pointer-events:none"><button id="full" style="float:right;pointer-events:auto;flex:none;padding:6px 10px">⚙</button><div id="hud" style="display:inline-block;background:#17324acc;padding:6px 10px;border-radius:8px;font-weight:700"></div>
+<div id="pts" style="display:inline-block;margin-top:6px;background:#17324acc;padding:4px 10px;border-radius:8px;font-weight:700"></div></div></div>
+<div style="padding:8px 8px 0"><div id="gt" style="text-align:center;font-weight:700">Cadence</div>
 <div style="position:relative;height:18px;background:#ffffff33;border-radius:9px;overflow:hidden;margin-top:4px"><div id="zone" style="position:absolute;top:0;bottom:0;width:12.5%;background:#3ccf6a;display:none"></div><div id="cur" style="position:absolute;top:0;bottom:0;width:5px;background:#ffd23f"></div></div></div>
+<div id="quiz" style="margin:6px 8px 0;background:#17324acc;padding:6px 10px;border-radius:8px;text-align:center"></div><div id="rep" style="display:flex;gap:8px;margin:6px 8px;pointer-events:auto"><button id="r0"></button><button id="r1"></button></div>
+<div style="padding:0 8px"><canvas id="live" width="720" height="170" style="width:100%;aspect-ratio:auto;background:#0003;border-radius:8px"></canvas><div style="font-size:13px"><span style="color:#ffd23f">● Cadence</span> <span style="color:#3ccf6a">● Objectif</span> <span style="color:#6cc4ff">● Vitesse</span></div></div>
+<div style="padding:8px 8px 0"><canvas id="plan" width="720" height="110" style="width:100%;aspect-ratio:auto"></canvas><div id="next" style="font-size:14px;margin:4px 0 8px"></div></div>
+<div class="avant" style="padding:8px 8px 0"><label style="display:block;background:#fff;color:#17324a;border-radius:8px;padding:10px;text-align:center;margin-bottom:8px">Utiliser ma vidéo de route<input id="file" type="file" accept="video/*" style="display:none"></label></div>
 <div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
 <div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
 <div class="r"><select id="s"></select><select id="adj"><option value="-2">Très facile (-2)</option><option value="-1">Facile (-1)</option><option value="0" selected>Normal</option><option value="1">Dur (+1)</option><option value="2">Très dur (+2)</option></select></div>
 <div class="r"><button id="ble">Connecter le capteur</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
+<div class="r"><button id="fin">Terminer la séance</button></div><div class="r"><button id="tcx">Fichier Strava (TCX)</button></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -61,7 +73,7 @@ $("ble").onclick=async()=>{demo=false;
  catch(e){$("msg").textContent="Connexion impossible : "+e.message}};
 $("demo").onclick=()=>{demo=true;run=true;$("go").textContent="Pause"};
 $("go").onclick=()=>{run=!run;$("go").textContent=run?"Pause":"Démarrer";navigator.wakeLock?.request("screen").catch(()=>{})};
-$("s").onchange=()=>{el=dist=0;q=null;ans="";qk=-1;gap=0};
+$("s").onchange=()=>{save();score=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
 
 let gap=0,target=0,mont=0,hill=0,q=null,ans="",qk=-1;
 const ev=[["Où Jésus est-il né ?","À Bethléem"],["Qui a baptisé Jésus ?","Jean le Baptiste"],["Combien Jésus a-t-il choisi d’apôtres ?","Douze"],
@@ -70,31 +82,56 @@ const ev=[["Où Jésus est-il né ?","À Bethléem"],["Qui a baptisé Jésus ?",
 ["Qui a trahi Jésus ?","Judas"],["Combien de fois Pierre a-t-il renié Jésus ?","Trois"],["Qui a aidé à porter la croix ?","Simon de Cyrène"],
 ["Quel apôtre a douté de la Résurrection ?","Thomas"],["Combien y a-t-il d’évangiles ?","Quatre"]];
 let iev=Math.floor(Math.random()*ev.length);
+const fin=[["Que signifie OPC ?","Organisme de placement collectif"],["Que mesure la volatilité ?","La dispersion des rendements"],
+["Si les taux montent, le prix d’une obligation à taux fixe…","baisse"],["Que mesure le ratio de Sharpe ?","Le rendement excédentaire par unité de risque"],
+["Un point de base vaut combien ?","0,01 %"],["Que signifie VL pour un fonds ?","Valeur liquidative"],["Que mesure la duration modifiée ?","La sensibilité du prix aux taux"],
+["Bâle III : ratio minimal de fonds propres CET1 (hors coussins) ?","4,5 %"],["Que signifie RWA ?","Actifs pondérés par le risque"],
+["Que mesure le LCR ?","La liquidité à 30 jours"],["Que mesure la tracking error ?","L’écart-type des écarts avec l’indice"],
+["Acheter un call, c’est parier sur…","la hausse du sous-jacent"],["Combien de valeurs dans le CAC 40 ?","40"],["+10 % puis −10 % : performance totale ?","−1 %"]];
+let ifi=Math.floor(Math.random()*fin.length);
+const phy=[["Vitesse de la lumière, environ ?","300 000 km/s"],["Quelle est l’unité de la puissance ?","Le watt"],["Quelle est l’unité de la force ?","Le newton"],
+["À quelle température l’eau pure gèle-t-elle (pression normale) ?","0 °C"],["Gravité à la surface de la Terre ?","Environ 9,81 m/s²"],["Le son se propage-t-il dans le vide ?","Non"],
+["Si la vitesse double, l’énergie cinétique est multipliée par…","4"],["Loi d’Ohm : la tension U est égale à…","R × I"],["Qui a formulé la relativité ?","Einstein"],
+["Sans frottement, une plume et une bille tombent…","à la même vitesse"],["Quelle particule a une charge négative ?","L’électron"],["Un petit pignon à l’arrière rend le pédalage…","plus dur"],
+["À vélo sur le plat, à 35 km/h, le principal frein est…","la résistance de l’air"]];
+let iph=Math.floor(Math.random()*phy.length);
+"Jérusalem|Pierre|Dix|En lait|Jean|Sept|Matthieu|Jacques|Le prêtre|Pilate|Deux|Barabbas|André|Trois".split("|").forEach((w,i)=>ev[i][2]=w);
+"Office de prévision des cours|Le rendement moyen|monte|Les frais annuels|0,1 %|Valeur latente|La durée de vie du fonds|8 %|Rendement sur actifs|La rentabilité à un an|Les frais de gestion|la baisse du sous-jacent|60|0 %".split("|").forEach((w,i)=>fin[i][2]=w);
+"30 000 km/s|Le joule|Le pascal|−10 °C|Environ 5 m/s²|Oui|2|R ÷ I|Newton|la bille avant la plume|Le proton|plus facile|le frottement des pneus".split("|").forEach((w,i)=>phy[i][2]=w);
+let score=0,record=0,pt=0;try{record=+localStorage.getItem("velo-record")||0}catch(e){}
+function choix(){const bon=String(q[1]),faux=q[2]??String(q[1]+[-10,-2,-1,1,2,10][Math.floor(Math.random()*6)]),o=Math.random()<.5?[bon,faux]:[faux,bon];
+ o.forEach((v,k)=>{const b=$("r"+k);b.textContent=v;b.disabled=false;b.style.background="#fff";b.style.color="#17324a";
+  b.onclick=()=>{$("r0").disabled=$("r1").disabled=true;const ok=v===bon;if(ok)score+=100;b.style.background=ok?"#3ccf6a":"#e0483e";b.style.color="#fff";
+   if(!ok)$("r"+(1-k)).style.background="#3ccf6a";beep(ok?880:220,.25)}})}
+function points(){const t=performance.now();
+ if(run&&rpm&&Math.abs(gap)<1.5&&t-pt>=1000){pt=t;score+=10}
+ if(!demo&&score>record){record=score;try{localStorage.setItem("velo-record",record)}catch(e){}}
+ $("pts").textContent="⭐ "+score}
 function calc(){const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),a=r(6,19),b=r(3,9),c=r(2,30);
  return[[a+" × "+b,a*b],[a+" × "+b+" + "+c,a*b+c],[(a*b)+" ÷ "+b+" + "+c,a+c],[a+"² − "+c,a*a-c],["25 % de "+a*8,a*2]][r(0,4)]}
 const T=THREE,R=new T.WebGLRenderer({canvas:$("c"),antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+R.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
 const sc=new T.Scene(),cam=new T.PerspectiveCamera(62,4/3,.1,900),sky=new T.Color("#9fcdee");
 sc.background=sky;sc.fog=new T.Fog(sky,45,190);
 sc.add(new T.HemisphereLight("#dff0ff","#5a6b3a",.85));const sun=new T.DirectionalLight("#fff1d0",.8);sun.position.set(6,10,4);sc.add(sun);
 const M=c=>new T.MeshLambertMaterial({color:c}),mat={};
-const mesh=(g,c,p,x=0,y=0,z=0)=>{const m=new T.Mesh(g,mat[c]||(mat[c]=M(c)));m.position.set(x,y,z);(p||sc).add(m);return m};
+const mesh=(g,c,p,x=0,y=0,z=0)=>{const m=new T.Mesh(g,mat[c]||(mat[c]=M(c)));m.position.set(x,y,z);m.castShadow=true;(p||sc).add(m);return m};
 const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h)=>new T.CylinderGeometry(a,b,h,10),ball=r=>new T.SphereGeometry(r,12,9);
 function noise(base,dots){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.fillStyle=base;g.fillRect(0,0,128,128);
  for(let i=0;i<2600;i++){g.fillStyle=dots[i%dots.length];g.fillRect(Math.random()*128,Math.random()*128,2,2)}
  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
 // route et sol : rubans recalculés à chaque image
-const N=90;
+const N=140;
 function ribbon(l,r,y,tex){const g=new T.BufferGeometry(),P=new Float32Array(N*6),U=new Float32Array(N*4),I=[];
  for(let i=0;i<N-1;i++){const a=i*2;I.push(a,a+1,a+2,a+1,a+3,a+2)}
- g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("uv",new T.BufferAttribute(U,2));g.setIndex(I);
- const m=new T.Mesh(g,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.frustumCulled=false;sc.add(m);return{l,r,y,P,U,g}}
+ g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("uv",new T.BufferAttribute(U,2));const Nn=new Float32Array(N*6);for(let i=1;i<N*6;i+=3)Nn[i]=1;g.setAttribute("normal",new T.BufferAttribute(Nn,3));g.setIndex(I);
+ const m=new T.Mesh(g,new T.MeshLambertMaterial({map:tex,color:"#c8c8c8",side:T.DoubleSide}));m.receiveShadow=true;m.frustumCulled=false;sc.add(m);return{l,r,y,P,U,g}}
 const grass=noise("#5f9a38",["#4d822c","#74b047","#86a94a"]),tar=noise("#55595f",["#44474c","#6a6e74","#4e5156"]),white=noise("#e8e8e4",["#d4d4d0"]);
 const ribs=[ribbon(-90,90,-.04,grass),ribbon(-3.2,3.2,0,tar),ribbon(-3,-2.85,.01,white),ribbon(2.85,3,.01,white)],dash=[];
 for(let i=0;i<40;i++)dash.push(mesh(box(.14,.02,2),"#ffffff"));
 let grade=0,curvy=0;
-const X=s=>Math.sin(s/45)*(9+curvy*7);
-const at=d=>({x:X(pos+d)-X(pos)-(X(pos+1)-X(pos))*d,y:grade*d,z:-d});
+const X=s=>Math.sin(s/45)*(9+curvy*7)+Math.sin(s/101)*8,H=s=>Math.sin(s/37)*.35;
+const at=d=>({x:X(pos+d)-X(pos)-(X(pos+1)-X(pos))*d,y:grade*d+H(pos+d)-H(pos),z:-d});
 // décor recyclé le long de la route
 const props=[];
 function prop(spacing,offset,side,build){const g=new T.Group();build(g);sc.add(g);props.push({g,spacing,offset,side})}
@@ -111,30 +148,50 @@ for(let i=0;i<50;i++)prop(6,i*6,i%2?1:-1,g=>{g.userData.post=1;mesh(box(.12,.8,.
 const peaks=new T.Group();sc.add(peaks);
 for(const [a,h,z] of[[-95,70,-230],[10,95,-260],[105,62,-220]]){const rock=new T.MeshLambertMaterial({color:"#66717f",fog:false}),snow=new T.MeshBasicMaterial({color:"#f4f8ff",fog:false});
  const m=new T.Mesh(new T.ConeGeometry(h*.9,h,7),rock);m.position.set(a,h/2,z);const n=new T.Mesh(new T.ConeGeometry(h*.27,h*.3,7),snow);n.position.set(a,h*.855,z+.5);peaks.add(m,n)}
+// voiture qui double
+const car=new T.Group();car.visible=false;sc.add(car);
+const oeuf=(c,sx,sy,sz,x,y,z)=>mesh(new T.SphereGeometry(1,28,18),c,car,x,y,z).scale.set(sx,sy,sz);
+oeuf("#2f6fd6",.92,.42,2,0,.68,0);oeuf("#bfe3f5",.74,.5,1.1,0,1,.1);oeuf("#2f6fd6",.66,.22,.75,0,1.34,.15);
+for(const u of[-.45,.45])oeuf("#ff2a1f",.15,.09,.08,u,.74,1.85);
+for(const u of[-.85,.85])for(const w of[-1.25,1.25]){mesh(cyl(.34,.34,.22),"#181818",car,u,.34,w).rotation.z=Math.PI/2}
+let carD=null,carNext=60,carT=0;
 // cycliste
 const me=new T.Group();sc.add(me);
 const Y=new T.Vector3(0,1,0),V=(a,b,c)=>new T.Vector3(a,b,c);
 function put(m,a,b){const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(Y,d.normalize())}
 const limb=(r1,r2,c,a,b)=>{const m=mesh(cyl(r1,r2,1),c,me);if(a)put(m,a,b);return m};
-const wheels=[.75,-.65].map(z=>{const w=new T.Group();w.position.set(0,.36,z);w.rotation.y=Math.PI/2;me.add(w);mesh(new T.TorusGeometry(.33,.035,8,28),"#181818",w);
+const wheels=[.75,-.65].map(z=>{const h=new T.Group();h.position.set(0,z>0?.42:.29,z);h.rotation.y=Math.PI/2;h.scale.set(z>0?1.29:.9,z>0?1.15:.8,1);me.add(h);const w=new T.Group();h.add(w);mesh(new T.TorusGeometry(.33,.035,8,28),"#181818",w);
  for(let i=0;i<6;i++)mesh(box(.012,.64,.012),"#c8c8c8",w).rotation.z=i*Math.PI/6;return w});
-const rw=V(0,.36,.75),bb=V(0,.38,.12),st=V(0,.95,.3),hd=V(0,.92,-.45),fw=V(0,.36,-.65);
+const rw=V(0,.42,.75),bb=V(0,.38,.12),st=V(0,.95,.3),hd=V(0,.86,-.46),fw=V(0,.29,-.65);
 for(const [a,b] of[[rw,bb],[rw,st],[bb,st],[bb,hd],[st,hd],[hd,fw]])limb(.028,.028,"#c9443b",a,b);
-limb(.022,.022,"#222222",V(-.24,1,-.52),V(.24,1,-.52));mesh(box(.14,.05,.28),"#111111",me,0,1,.3);
-const hip=V(0,1.08,.28),chest=V(0,1.55,-.15);
-limb(.23,.16,"#ffd23f",hip,chest);mesh(ball(.24),"#ffd23f",me,0,1.53,-.13).scale.set(1.1,.8,.9);mesh(ball(.18),"#111111",me,0,1.08,.28);
-mesh(ball(.13),"#e8b08a",me,0,1.82,-.3);mesh(ball(.165),"#c9443b",me,0,1.9,-.29).scale.set(1,.72,1.2);
-for(const q of[-1,1]){const sh=V(q*.24,1.52,-.14),elb=V(q*.29,1.24,-.32),hand=V(q*.22,1.01,-.52);limb(.075,.06,"#ffd23f",sh,elb);limb(.055,.04,"#e8b08a",elb,hand)}
-const nc=document.createElement("canvas");nc.width=256;nc.height=64;const ng=nc.getContext("2d");ng.fillStyle="#17324a";ng.fillRect(0,0,256,64);ng.fillStyle="#fff";ng.font="bold 46px sans-serif";ng.textAlign="center";ng.fillText("MARTIN",128,49);
-const tag=new T.Mesh(new T.PlaneGeometry(.4,.1),new T.MeshBasicMaterial({map:new T.CanvasTexture(nc)}));tag.position.set(0,1.44,.17);tag.rotation.x=-.82;me.add(tag);
-const legs=[-1,1].map(q=>({q,t:limb(.115,.075,"#111111"),c:limb(.1,.045,"#e8b08a"),f:mesh(box(.11,.07,.22),"#ffffff",me),p:limb(.018,.018,"#999999")}));
-const shadow=new T.Mesh(new T.CircleGeometry(.6,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.3}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(.7,1.6,1);shadow.position.y=.02;me.add(shadow);
-let shownW=0;
+limb(.022,.022,"#222222",V(-.24,.9,-.55),V(.24,.9,-.55));mesh(box(.14,.05,.28),"#111111",me,0,1,.3);
+const hip=V(0,1.08,.28),chest=V(0,1.34,-.3);
+mesh(ball(.23),"#ffd23f",me,0,1.34,-.28).scale.set(1.35,.55,.65);mesh(ball(.18),"#111111",me,0,1.08,.28);
+mesh(ball(.12),"#e8b08a",me,0,1.46,-.55);mesh(ball(.155),"#c9443b",me,0,1.53,-.54).scale.set(1,.7,1.45);
+for(const q of[-1,1]){const sh=V(q*.33,1.35,-.28),elb=V(q*.31,1.08,-.36),hand=V(q*.21,.9,-.54);mesh(ball(.09),"#ffd23f",me,q*.31,1.35,-.28);limb(.085,.062,"#ffd23f",sh,elb);limb(.055,.04,"#e8b08a",elb,hand)}
+// dos du maillot, avec le nom
+const nc=document.createElement("canvas");nc.width=512;nc.height=256;const ng=nc.getContext("2d");
+ng.fillStyle="#ffd23f";ng.fillRect(0,0,512,256);
+ng.fillStyle="#17324a";ng.fillRect(116,0,22,256);ng.fillRect(374,0,22,256);ng.fillRect(0,232,512,24);
+ng.fillStyle="#c9443b";ng.fillRect(180,160,152,10);
+ng.font="900 62px sans-serif";ng.textAlign="center";ng.fillStyle="#17324a";ng.fillText("TINTIN",256,115,220);
+const torse=new T.Mesh(new T.CylinderGeometry(.25,.16,1,24,1,false,Math.PI),new T.MeshLambertMaterial({map:new T.CanvasTexture(nc)}));
+torse.castShadow=true;me.add(torse);put(torse,hip,chest);torse.scale.x=1.35;torse.scale.z=.7;
+const legs=[-1,1].map(q=>({q,t:limb(.115,.075,"#111111"),c:limb(.07,.043,"#e8b08a"),f:mesh(box(.11,.07,.22),"#ffffff",me),p:limb(.018,.018,"#999999")}));
+const shadow=new T.Mesh(new T.CircleGeometry(.6,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.3}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(.7,1.6,1);shadow.position.y=.02;
+let shownW=0,shownH=0,bu=0;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(512,512);
+Object.assign(sun.shadow.camera,{left:-16,right:16,top:22,bottom:-22,near:1,far:60});sun.shadow.bias=-.001;sun.position.set(9,14,2);sun.target.position.set(0,0,-12);sc.add(sun.target);
+// nuages
+const cc=document.createElement("canvas");cc.width=256;cc.height=128;const cg=cc.getContext("2d");
+for(const [a,b,r] of[[70,80,34],[115,58,46],[165,70,40],[200,88,26],[130,90,36]]){const g=cg.createRadialGradient(a,b,r*.3,a,b,r);g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(1,"rgba(255,255,255,0)");cg.fillStyle=g;cg.fillRect(a-r,b-r,r*2,r*2)}
+const cm=new T.SpriteMaterial({map:new T.CanvasTexture(cc),fog:false});
+for(let i=0;i<7;i++){const c=new T.Sprite(cm);c.position.set(-240+i*80,55+(i%3)*18,-320);c.scale.set(80,40,1);sc.add(c)}
 $("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const film=$("vid");film.src=URL.createObjectURL(f);film.style.display="block"};
 function draw(){
- const w=$("c").clientWidth;if(w&&w!==shownW){shownW=w;R.setSize(w,w*.75,false)}
+ const w=$("c").clientWidth,h=$("c").clientHeight||w*.75;if(w&&(w!==shownW||h!==shownH)){shownW=w;shownH=h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  grade+=(Math.min(hill,8)*.012-grade)*.03;curvy+=(mont-curvy)*.02;
- for(const k of ribs){for(let i=0;i<N;i++){const d=-6+i*2.3,p=at(d);
+ for(const k of ribs){for(let i=0;i<N;i++){const d=-6+i*1.5,p=at(d);
    k.P.set([p.x+k.l,p.y+k.y,p.z,p.x+k.r,p.y+k.y,p.z],i*6);k.U.set([0,(pos+d)/6,(k.r-k.l)/6,(pos+d)/6],i*4)}
   k.g.attributes.position.needsUpdate=k.g.attributes.uv.needsUpdate=true}
  dash.forEach((m,i)=>{const p=at(i*5-(pos%5));m.position.set(p.x,p.y+.02,p.z);m.rotation.x=Math.atan(grade)});
@@ -143,29 +200,79 @@ function draw(){
   o.g.position.set(p.x+o.side*off,p.y,p.z);o.g.visible=d<200}
  peaks.visible=mont>.05;peaks.scale.y=Math.max(.05,mont*(.6+hill*.05));
  wheels.forEach(m=>m.rotation.z=-pos/.36%6.283);
- for(const l of legs){const a=leg+(l.q>0?Math.PI:0),ped=V(l.q*.15,.38+Math.cos(a)*.17,.12-Math.sin(a)*.17),hp=V(l.q*.12,1.08,.28);
+ pleg+=(run?target:0)/60*6.283/60;
+ for(const l of legs){const a=pleg+(l.q>0?Math.PI:0),ped=V(l.q*.15,.38+Math.cos(a)*.17,.12-Math.sin(a)*.17),hp=V(l.q*.12,1.08,.28);
   const foot=ped.clone().add(V(0,.07,0)),d=foot.clone().sub(hp),dist2=Math.min(d.length(),.89),
   side=V(0,d.z,-d.y).normalize();if(side.z>0)side.negate();
   const knee=hp.clone().addScaledVector(d,.5).addScaledVector(side,Math.sqrt(Math.max(0,.2025-dist2*dist2/4)));
   put(l.t,hp,knee);put(l.c,knee,foot);l.f.position.copy(ped).y+=.045;put(l.p,bb,ped)}
  const lean=(X(pos+9)-X(pos))-(X(pos+1)-X(pos))*9;
- me.rotation.z=-lean*.12;me.rotation.x=Math.atan(grade);
+ me.scale.set(1.25,1.4,1.25);const loin=Math.max(2.8,4.5+gap),pl=at(loin);me.position.set(pl.x+1.5+Math.sin(pos/14)*.7,pl.y,pl.z);
+ me.rotation.y=Math.atan(at(loin-1).x-at(loin+1).x)/2;me.rotation.z=-lean*.05-Math.cos(pos/14)*.08+Math.sin(pleg)*.035;me.rotation.x=Math.atan(grade);
  const sp=kmh||rpm*.33;cam.fov=60+Math.min(sp,50)*.3;cam.updateProjectionMatrix();
- cam.position.set(0,2.35,3.4);cam.lookAt(lean*.6,1.2+grade*8,-7);
+ cam.position.set(1.5,2.7,0);cam.lookAt(1.5+lean*.6,.7+grade*8,-9);
  const film=$("vid");
  if(film.src){if(sp>3){film.playbackRate=Math.max(.25,Math.min(3,sp/22));if(film.paused)film.play().catch(()=>{})}else if(!film.paused)film.pause()}
- else R.render(sc,cam);
+ else{const t=performance.now(),dc=Math.min((t-carT)/1000,.1);carT=t;
+ if(pos<carNext-600)carNext=60;
+ if(carD===null&&pos>carNext){carD=-6;carNext=pos+500}
+ if(carD!==null){carD+=11*dc;const p=at(carD);car.position.set(p.x-1.5,p.y,p.z);car.rotation.y=Math.atan(at(carD-1).x-at(carD+1).x)/2;if(carD>170)carD=null}
+ car.visible=carD!==null;R.render(sc,cam)}
  // habillage : niveau, question, jauge de cadence
  const n=Math.floor(dist);
- if(n!==qk){ans=q?String(q[1]):"";q=n%2?calc():[...ev[iev++%ev.length]];if(n%2)q[0]+=" = ?";qk=n}
+ if(n!==qk){ans=q?String(q[1]):"";q=n%4==1?calc():n%4==2?[...fin[ifi++%fin.length]]:n%4==3?[...phy[iph++%phy.length]]:[...ev[iev++%ev.length]];if(n%4==1)q[0]+=" = ?";choix();qk=n}
+ points();
  $("quiz").textContent=q[0]+(ans?"  (réponse précédente : "+ans+")":"");
- if(lvl)$("hud").textContent="Niveau "+lvl+" / 9 · "+(lvl<4?"Plat":lvl<6?"Côte":"Montagne");
+ // rappel pour boire, toutes les 10 minutes
+ const boire=el>=600&&el%600<15,k=Math.floor(el/600);
+ if(boire){$("quiz").textContent="💧 Pensez à boire quelques gorgées d’eau";if(k!==bu){bu=k;navigator.vibrate?.([300,150,300])}}else if(el<600)bu=0;
+ $("quiz").style.background=boire?"#1565c0":"#17324acc";
+ if(lvl)$("hud").textContent="Niv. "+lvl+" · "+(lvl<4?"Plat":lvl<6?"Côte":"Montagne")+(!rpm?"":Math.abs(gap)<1.5?" · dans sa roue":gap>0?" · il est à "+Math.round(gap)+" m devant":" · vous le rattrapez");
  $("zone").style.left=(target-5-40)/.8+"%";$("zone").style.display=target?"block":"none";
  $("cur").style.left=Math.max(0,Math.min(99,(rpm-40)/.8))+"%";
  const e=rpm-target;$("gt").textContent=!target?"Cadence":!rpm?"Objectif "+target+" tr/min":Math.abs(e)<=5?"Parfait : "+Math.round(rpm)+" tr/min":(e<0?"Accélérez":"Ralentissez")+" : "+Math.round(rpm)+" / "+target;
 }
 
 let said="";
+let pleg=0,rec=[],seance="",tick=0,store={hist:[],last:[]};
+try{store=JSON.parse(localStorage.getItem("velo"))||store}catch(e){}
+function save(){if(rec.length<30){rec=[];return}
+ const a=rec[0],z=rec[rec.length-1],moy=k=>rec.reduce((t,r)=>t+r[k],0)/rec.length;
+ store.hist.push([new Date(a.t).toLocaleString("fr-FR"),seance,(rec.length/60).toFixed(1),(z.d/1000).toFixed(2),moy("v").toFixed(1),moy("c").toFixed(0)]);
+ store.last=rec;rec=[];try{localStorage.setItem("velo",JSON.stringify(store))}catch(e){}
+ $("msg").textContent="Séance enregistrée. Vous pouvez exporter les fichiers."}
+let son,bloc=-1,bip=0;
+function beep(f,d){if(!son)return;const o=son.createOscillator(),g=son.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(son.destination);o.start();o.stop(son.currentTime+d)}
+document.addEventListener("click",()=>{const A=globalThis.AudioContext;if(A){son=son||new A();son.resume?.()}});
+const page=en=>{document.body.classList.toggle("plein",en);scrollTo(0,0);(en?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen())?.catch?.(()=>{})};
+$("full").onclick=()=>{run=false;$("go").textContent="Démarrer";page(false)};
+$("go").addEventListener?.("click",()=>{if(run)page(true)});
+$("demo").addEventListener?.("click",()=>page(true));
+[$("c").parentNode,$("quiz"),$("rep"),$("live").parentNode,$("gt").parentNode,$("kmh").parentNode?.parentNode,$("fin").parentNode].forEach(e=>e?.classList?.add("enrun"));
+$("gt").parentNode?.after?.($("kmh").parentNode.parentNode);
+[$("s").parentNode,$("tcx").parentNode,$("ble"),$("demo")].forEach(e=>e?.classList?.add("avant"));
+function annonces(plan,i,b){if(!run||!b)return;
+ const reste=Math.ceil(plan.slice(0,i+1).reduce((t,p)=>t+p[0]*60,0)-el);
+ if(i!==bloc){bloc=i;beep(990,.5);const v=globalThis.speechSynthesis;if(v){const u=new SpeechSynthesisUtterance(b[3]+". Niveau "+b[1]+". Cadence "+b[2]);u.lang="fr-FR";v.cancel();v.speak(u)}}
+ else if(reste<=3&&reste!==bip){bip=reste;beep(660,.15)}}
+let courbe=[],gt0=0;
+function graphe(){const c=$("live").getContext("2d"),n=Math.max(120,courbe.length);c.clearRect(0,0,720,200);
+ c.font="20px system-ui";c.fillStyle="#ffffff99";for(const v of[30,60,90,120]){const y=195-v*1.5;c.fillRect(34,y,686,1);c.fillText(v,2,y+6)}
+ [["o","#3ccf6a",3],["v","#6cc4ff",3],["c","#ffd23f",5]].forEach(([k,col,l])=>{c.strokeStyle=col;c.lineWidth=l;c.beginPath();
+  courbe.forEach((p,j)=>{const x=34+j/(n-1)*686,y=195-Math.min(125,p[k])*1.5;j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()})}
+function track(plan,i,b){annonces(plan,i,b);const now=Date.now();
+ if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
+ if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),c:Math.round(rpm),v:kmh||rpm*.33})}
+ if(!b)save();
+ const c=$("plan").getContext("2d"),tot=plan.reduce((t,p)=>t+p[0],0);c.clearRect(0,0,720,110);let u=0;
+ plan.forEach((p,k)=>{const w=p[0]/tot*720,h=p[1]*11;c.fillStyle=k<i?"#ffffff44":k==i?"#ffd23f":p[1]<4?"#3ccf6a":p[1]<6?"#f29a38":"#e0483e";c.fillRect(u,110-h,Math.max(2,w-2),h);u+=w});
+ c.fillStyle="#fff";c.fillRect(Math.min(716,el/60/tot*720),0,4,110);
+ $("next").textContent="À venir : "+(plan.slice(i+1,i+4).map(p=>p[3]+" "+(p[0]<1?p[0]*60+" s":p[0]+" min")+" (niv. "+p[1]+")").join(" → ")||"fin de séance")}
+function fichier(nom,type,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=nom;document.body.appendChild(a);a.click();a.remove()}
+$("fin").onclick=()=>{page(false);save();score=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
+$("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
+ const iso=t=>new Date(t).toISOString(),a=r[0],z=r[r.length-1];
+ fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>0</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time><DistanceMeters>'+p.d+'</DistanceMeters><Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>')};
 function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  if(demo){rpm=85;kmh=28}else{if(now-seenC>2500)rpm=0;if(now-seenW>2500)kmh=0}
  // en mode cadence, la vitesse est estimée (5,5 m par tour de pédale)
@@ -175,6 +282,7 @@ function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  if(run&&b&&(v>0)){el+=dt;pos+=v/3.6*dt;dist+=v/3600*dt}
  leg+=(rpm||v*3)/60*6.283*dt;
  target=b?b[2]:0;
+ if(run&&b&&(rpm||seenC)){const e=b[2]-rpm;gap=Math.abs(e)<=3?gap*(1-dt*.5):Math.max(-4,Math.min(40,gap+(e-Math.sign(e)*3)/60*5.5*dt))}
  if(b){lvl=Math.max(1,Math.min(9,b[1]+ +$("adj").value));hill+=((lvl<4?0:lvl<6?lvl-1.5:lvl-1)-hill)*dt;mont+=((lvl>=6)-mont)*dt;
   const left=Math.ceil(acc-el),next=plan[i+1];
   const m=b[3]+" – molette sur "+lvl+", cadence "+b[2]+(rpm?(rpm<b[2]-7?" (accélérez)":rpm>b[2]+7?" (ralentissez)":" (parfait)"):"")+(left<=10&&next?". Ensuite : "+next[3]:"");
@@ -182,6 +290,6 @@ function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
   const rest=Math.ceil(plan.reduce((a,p)=>a+p[0]*60,0)-el);$("t").textContent=Math.floor(rest/60)+":"+String(rest%60).padStart(2,"0")}
  else if(run){run=false;$("msg").textContent="Séance terminée, bravo !";$("go").textContent="Démarrer";$("t").textContent="0:00"}
  $("kmh").textContent=v.toFixed(0);$("rpm").textContent=rpm.toFixed(0);$("km").textContent=dist.toFixed(2);
- draw();requestAnimationFrame(loop)}
+ track(plan,i,b);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script></body></html>
