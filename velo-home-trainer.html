@@ -1,0 +1,122 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Route de Versailles – home trainer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17324a;color:#fff;font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:auto}canvas{width:100%;display:block;aspect-ratio:4/3}
+div.r{display:flex;gap:8px;flex-wrap:wrap;padding:8px}
+.v{flex:1;min-width:80px}.v b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+button,select{font:inherit;padding:12px;border-radius:8px;border:0;flex:1;background:#fff;color:#17324a}
+button.go{background:#ffd23f;font-weight:700}
+#msg{padding:0 8px 8px;font-size:18px}
+</style></head><body><main>
+<canvas id="c" width="640" height="480"></canvas>
+<div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
+<div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
+<div class="r"><select id="s"></select><select id="adj"><option value="-2">Très facile (-2)</option><option value="-1">Facile (-1)</option><option value="0" selected>Normal</option><option value="1">Dur (+1)</option><option value="2">Très dur (+2)</option></select></div>
+<div class="r"><button id="ble">Connecter le capteur</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// bloc : [minutes, niveau 1-9, cadence cible, nom]
+const rep=(n,...b)=>Array(n).fill(b).flat();
+const W=[10,2,85,"Échauffement"],C=[5,1,85,"Retour au calme"];
+const S={
+"Endurance 45 min":[W,[30,3,90,"Endurance"],C],
+"Tempo 3×8 min":[W,...rep(3,[8,5,85,"Tempo"],[3,2,90,"Récup"]),C],
+"Sweet spot 2×15":[W,[15,6,90,"Sweet spot"],[5,2,90,"Récup"],[15,6,90,"Sweet spot"],C],
+"Côtes 6×4 min":[W,...rep(6,[4,7,65,"Côte en force, assis"],[3,2,90,"Récup"]),C],
+"30/30 (2 séries)":[W,...rep(2,...rep(8,[.5,8,100,"Vite !"],[.5,2,85,"Souffle"]),[5,2,85,"Récup"]),C],
+"Pyramide":[W,...[4,5,6,7,8,9,8,7,6,5,4].map(n=>[n>7?1:2,n,n>7?75:85,"Palier "+n]),C]};
+for(const k in S)$("s").add(new Option(k,k));
+
+let kmh=0,rpm=0,dist=0,pos=0,el=0,run=false,demo=false,last=performance.now(),leg=0,prevW,prevC,seenW=0,seenC=0,lvl=0;
+function rate(prev,n,t,mod){if(!prev)return null;const dn=(n-prev[0]+mod)%mod,dt=((t-prev[1]+65536)%65536)/1024;return dt&&dn&&dn<60?dn/dt:null}
+function data(e){const d=e.target.value,f=d.getUint8(0);let i=1,now=performance.now();
+ if(f&1){const n=d.getUint32(i,true),t=d.getUint16(i+4,true),r=rate(prevW,n,t,4294967296);if(r){kmh=r*2.105*3.6;seenW=now}prevW=[n,t];i+=6}
+ if(f&2){const n=d.getUint16(i,true),t=d.getUint16(i+2,true),r=rate(prevC,n,t,65536);if(r){rpm=r*60;seenC=now}prevC=[n,t]}}
+$("ble").onclick=async()=>{demo=false;
+ if(!navigator.bluetooth){$("msg").textContent="Bluetooth indisponible ici : Chrome (Android/PC) ou Bluefy (iPhone).";return}
+ try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:["cycling_speed_and_cadence"]}]});
+ const g=await dev.gatt.connect(),sv=await g.getPrimaryService("cycling_speed_and_cadence"),ch=await sv.getCharacteristic("csc_measurement");
+ prevW=prevC=null;await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",data);
+ $("msg").textContent="Capteur connecté. Pédalez !";
+ dev.addEventListener("gattserverdisconnected",()=>$("msg").textContent="Capteur déconnecté : reconnectez-le.")}
+ catch(e){$("msg").textContent="Connexion impossible : "+e.message}};
+$("demo").onclick=()=>{demo=true;run=true;$("go").textContent="Pause"};
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"Pause":"Démarrer";navigator.wakeLock?.request("screen").catch(()=>{})};
+$("s").onchange=()=>{el=dist=0;q=null;qk=-1};
+
+const x=$("c").getContext("2d");
+function poly(c,p){x.fillStyle=c;x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.fill()}
+function disc(c,a,b,r){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function line(c,w,...p){x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin="round";x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.stroke()}
+let mont=0,hill=0,q=null,ans="",qk=-1;
+const fun=["🐄","🏰","🦩","🐎","🛸","🦖","🐟","🥐","🐌","🎪","🐓","⛄"];
+function calc(){const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),a=r(6,19),b=r(3,9),c=r(2,30);
+ return[[a+" × "+b,a*b],[a+" × "+b+" + "+c,a*b+c],[(a*b)+" ÷ "+b+" + "+c,a+c],[a+"² − "+c,a*a-c],["25 % de "+a*8,a*2]][r(0,4)]}
+function draw(){
+ const hz=270-hill*22,curve=Math.sin(pos/(120-mont*70))*(1.4+mont*1.8);
+ x.fillStyle="#8fd0f0";x.fillRect(0,0,640,480);
+ for(let i=0;i<9;i++)disc("#5e9c6b",i*90-curve*30,hz+25,55+i%3*18);
+ if(mont>.05)for(const [dx,k,c] of[[-230,.7,"#8b93a0"],[240,.85,"#7d8794"],[0,1,"#66717f"]]){
+  const mx=320+dx+curve*25,h=mont*(60+hill*9)*k,top=hz-h;
+  poly(c,[[mx-240,hz+30],[mx,top],[mx+240,hz+30]]);
+  poly("#fff",[[mx-h*.5,top+h*.22],[mx,top],[mx+h*.5,top+h*.22]])}
+ x.fillStyle="#6db33f";x.fillRect(0,hz,640,480-hz);
+ const P=z=>{const s=1/z;return[320+curve*(z-1)**2*.9-curve*.2,hz+(480-hz)*s,330*s]};
+ const off=(pos%4)/4;
+ for(let k=40;k>0;k--){const z1=1+(k-off)*.35,z0=Math.max(1,z1-.35),[a,b,w]=P(z0),[c,d,v]=P(z1),odd=(k+Math.floor(pos/4))&1;
+  poly(mont>.5?(odd?"#8a8676":"#969282"):(odd?"#66a83a":"#72bb42"),[[0,b],[640,b],[640,d],[0,d]]);
+  poly(odd?"#fff":"#c9443b",[[a-w*1.08,b],[a+w*1.08,b],[c+v*1.08,d],[c-v*1.08,d]]);
+  poly(odd?"#555c63":"#5d646b",[[a-w,b],[a+w,b],[c+v,d],[c-v,d]]);
+  if(odd)poly("#fff",[[a-w*.02,b],[a+w*.02,b],[c+v*.02,d],[c-v*.02,d]])}
+ for(let k=14;k>0;k--){const n=Math.floor(pos/10)+k,z=1+(n*10-pos)*.12,[a,b,w]=P(z),side=n%2?1:-1,h=200/z,tx=a+side*w*1.45;
+  if(n%3==0){x.font=h*.8+"px system-ui";x.textAlign="center";x.fillStyle="#000";x.fillText(fun[(n/3)%fun.length],tx,b);x.textAlign="left"}
+  else{line("#6b4a2b",10/z,[tx,b],[tx,b-h*.5]);disc("#2f7d46",tx,b-h*.7,h*.35)}}
+ // cycliste vu de dos, avec son vélo
+ const sway=Math.sin(leg)*4;
+ x.save();x.translate(320,462);x.scale(1.35,1.35);x.translate(-320,-462);
+ disc("#0004",320,462,0);x.fillStyle="#0004";x.beginPath();x.ellipse(320,462,60,9,0,0,7);x.fill();
+ for(const [q,ph] of [[-1,0],[1,Math.PI]]){const u=Math.sin(leg+ph)*18,kx=320+q*34,ky=398+u*.6,fx=320+q*21,fy=436+u;
+  line("#111",19,[320+q*15+sway,362],[kx,ky]);line("#e8b08a",13,[kx,ky],[fx,fy]);line("#e8b08a",24,[kx+(fx-kx)*.2,ky+(fy-ky)*.2],[kx+(fx-kx)*.45,ky+(fy-ky)*.45]);line("#fff",12,[fx,fy-9],[fx,fy]);
+  line("#c9443b",15,[fx,fy+3],[fx+q*5,fy+9]);line("#999",4,[320,426],[fx,fy+11])}
+ line("#111",13,[320,398],[320,458]);line("#ccc",2,[320,402],[320,454]);
+ line("#c9443b",5,[311,428],[318+sway,372],[329,428]);line("#111",9,[303+sway,366],[337+sway,366]);
+ line("#222",6,[262,346],[378,346]);
+ poly("#ffd23f",[[297+sway,366],[343+sway,366],[361+sway,296],[345+sway,284],[295+sway,284],[279+sway,296]]);
+ poly("#17324a",[[287+sway,322],[353+sway,322],[350+sway,337],[290+sway,337]]);
+ poly("#c9443b",[[307+sway,344],[333+sway,344],[333+sway,362],[307+sway,362]]);
+ for(const q of[-1,1]){line("#ffd23f",15,[320+q*32+sway,298],[320+q*47,322]);line("#e8b08a",10,[320+q*47,322],[320+q*52,344]);disc("#111",320+q*52,346,8)}
+ line("#e8b08a",12,[320+sway,284],[320+sway,272]);disc("#5a3a22",320+sway,270,15);
+ x.fillStyle="#c9443b";x.beginPath();x.ellipse(320+sway,259,22,18,0,Math.PI,7);x.fill();
+ for(const q of[-10,0,10])line("#fff",3,[320+sway+q,247],[320+sway+q*1.4,257]);
+ x.restore();
+ // calcul du kilomètre
+ const n=Math.floor(dist);
+ if(n!==qk){ans=q?q[0]+" = "+q[1]:"";q=calc();qk=n}
+ x.textAlign="right";x.fillStyle="#17324acc";x.fillRect(400,10,230,ans?86:54);
+ x.fillStyle="#fff";x.font="bold 26px system-ui";x.fillText(q[0]+" = ?",618,46);
+ if(ans){x.font="18px system-ui";x.fillStyle="#ffd23f";x.fillText("Réponse : "+ans,618,82)}x.textAlign="left";
+ if(lvl){x.fillStyle="#17324acc";x.fillRect(10,10,230,74);x.fillStyle="#fff";x.font="bold 30px system-ui";x.fillText("Niveau "+lvl+" / 9",22,44);x.font="16px system-ui";x.fillText(lvl<4?"Plat":lvl<6?"Côte":"Montagne",160,42);
+  for(let i=0;i<9;i++){x.fillStyle=i<lvl?"#ffd23f":"#ffffff44";x.fillRect(22+i*23,58,18,16)}}
+}
+let said="";
+function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
+ if(demo){rpm=85;kmh=28}else{if(now-seenC>2500)rpm=0;if(now-seenW>2500)kmh=0}
+ // en mode cadence, la vitesse est estimée (5,5 m par tour de pédale)
+ const v=kmh||rpm*5.5*.06;
+ const plan=S[$("s").value];let acc=0,b=null,i=0;
+ for(;i<plan.length;i++){acc+=plan[i][0]*60;if(el<acc){b=plan[i];break}}
+ if(run&&b&&(v>0)){el+=dt;pos+=v/3.6*dt;dist+=v/3600*dt}
+ leg+=(rpm||v*3)/60*6.283*dt;
+ if(b){lvl=Math.max(1,Math.min(9,b[1]+ +$("adj").value));hill+=((lvl<4?0:lvl<6?lvl-1.5:lvl-1)-hill)*dt;mont+=((lvl>=6)-mont)*dt;
+  const left=Math.ceil(acc-el),next=plan[i+1];
+  const m=b[3]+" – molette sur "+lvl+", cadence "+b[2]+(rpm?(rpm<b[2]-7?" (accélérez)":rpm>b[2]+7?" (ralentissez)":" (parfait)"):"")+(left<=10&&next?". Ensuite : "+next[3]:"");
+  if(run&&m!==said){$("msg").textContent=said=m}
+  const rest=Math.ceil(plan.reduce((a,p)=>a+p[0]*60,0)-el);$("t").textContent=Math.floor(rest/60)+":"+String(rest%60).padStart(2,"0")}
+ else if(run){run=false;$("msg").textContent="Séance terminée, bravo !";$("go").textContent="Démarrer";$("t").textContent="0:00"}
+ $("kmh").textContent=v.toFixed(0);$("rpm").textContent=rpm.toFixed(0);$("km").textContent=dist.toFixed(2);
+ draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
