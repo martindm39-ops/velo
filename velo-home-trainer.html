@@ -262,10 +262,10 @@ function graphe(){const c=$("live").getContext("2d"),n=Math.max(120,courbe.lengt
   courbe.forEach((p,j)=>{const x=34+j/(n-1)*686,y=165-Math.min(195,p[k]||0)*.82;j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()})}
 let bpm=0,vuH=0;
 $("hr").onclick=async()=>{if(!navigator.bluetooth){$("msg").textContent="Bluetooth indisponible ici : ouvrez l’application dans Chrome.";return}
- try{const d=await navigator.bluetooth.requestDevice({filters:[{services:["heart_rate"]}]}),g=await d.gatt.connect(),
+ try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["heart_rate"]}),g=await d.gatt.connect(),
   ch=await (await g.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
   await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);vuH=Date.now()});
-  $("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent="Cardio non connecté : "+e.message}};
+  d.addEventListener("gattserverdisconnected",()=>$("msg").textContent="Cardio déconnecté : reconnectez la montre.");$("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent=e.name==="NotFoundError"&&/service/i.test(e.message)?"Cet appareil ne diffuse pas le cardio : activez la diffusion sur la montre.":"Cardio non connecté : "+e.message}};
 function track(plan,i,b){if(bpm&&Date.now()-vuH>5000)bpm=0;$("bpm").textContent=bpm||"--";annonces(plan,i,b);const now=Date.now();
  if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({h:bpm,c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
  if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
