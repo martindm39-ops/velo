@@ -74,7 +74,7 @@ $("ble").onclick=async()=>{demo=false;
  catch(e){$("msg").textContent="Connexion impossible : "+e.message}};
 $("demo").onclick=()=>{demo=true;run=true;$("go").textContent="Pause"};
 $("go").onclick=()=>{run=!run;$("go").textContent=run?"Pause":"Démarrer";navigator.wakeLock?.request("screen").catch(()=>{})};
-$("s").onchange=()=>{save();score=0;kcal=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
+$("s").onchange=()=>{if(el>30&&!confirm("Abandonner la séance en cours ?")){$("s").value=choisie;return}choisie=$("s").value;oublier();save();score=0;kcal=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
 
 let gap=0,target=0,mont=0,hill=0,q=null,ans="",qk=-1;
 const TH=`Seul évangile à raconter la visite des mages ?|Matthieu|Luc;La parabole du fils prodigue se trouve chez…|Luc|Marc;Qui remplace Judas parmi les Douze ?|Matthias|Barnabé;Quel pharisien vient voir Jésus de nuit ?|Nicodème|Gamaliel;Quel grand prêtre interroge Jésus ?|Caïphe|Éli;Qui demande à Pilate le corps de Jésus ?|Joseph d’Arimathie|Simon de Cyrène;Quel est le plus court des évangiles ?|Marc|Jean
@@ -278,8 +278,8 @@ function save(){if(rec.length<30){rec=[];return}
 let son,bloc=-1,bip=0;
 function beep(f,d){if(!son)return;const o=son.createOscillator(),g=son.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(son.destination);o.start();o.stop(son.currentTime+d)}
 document.addEventListener("click",()=>{const A=globalThis.AudioContext;if(A){son=son||new A();son.resume?.()}});
-const page=en=>{document.body.classList.toggle("plein",en);scrollTo(0,0);(en?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen())?.catch?.(()=>{})};
-$("full").onclick=()=>{run=false;$("go").textContent="Démarrer";page(false)};
+const page=en=>{if(en&&!history.state?.course)history.pushState?.({course:1},"");document.body.classList.toggle("plein",en);scrollTo(0,0);(en?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen())?.catch?.(()=>{})};
+$("full").onclick=()=>{run=false;$("go").textContent=el>0?"Reprendre":"Démarrer";page(false)};
 $("go").addEventListener?.("click",()=>{if(run)page(true)});
 $("demo").addEventListener?.("click",()=>page(true));
 [$("c").parentNode,$("quiz"),$("rep"),$("live").parentNode,$("gt").parentNode,$("kmh").parentNode?.parentNode,$("fin").parentNode].forEach(e=>e?.classList?.add("enrun"));
@@ -320,7 +320,8 @@ function veille(){if(!montre)return"";const s=Math.round((Date.now()-vuH)/1000);
 function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-kt>=1000){kt=Date.now();kcal+=depense()/60}$("kcal").textContent=Math.round(kcal);reste=b?plan.reduce((t,p)=>t+p[0]*60,0)-el:0;if(bpm&&Date.now()-vuH>15000)bpm=0;const z=bpm?zone(bpm):0;$("bpm").textContent=muet||(bpm?bpm+" Z"+z:"--");$("bpm").style.fontSize=muet?"15px":"";$("bpm").style.color=["#fff","#cfd8e3","#6cc4ff","#3ccf6a","#f29a38","#ff5a5a"][z];annonces(plan,i,b);const now=Date.now();
  if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({h:bpm,c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
  if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),a:altitude(Math.round(dist*1000)),k:Math.round(kcal),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
- if(!b)save();
+ if(!b){oublier();save()}
+ else if(Date.now()-garde>5000)garder();
  const c=$("plan").getContext("2d"),tot=plan.reduce((t,p)=>t+p[0],0);c.clearRect(0,0,720,110);let u=0;
  plan.forEach((p,k)=>{const w=p[0]/tot*720,h=p[1]*11;c.fillStyle=k<i?"#ffffff44":k==i?"#ffd23f":p[1]<4?"#3ccf6a":p[1]<6?"#f29a38":"#e0483e";c.fillRect(u,110-h,Math.max(2,w-2),h);u+=w});
  c.fillStyle="#fff";c.fillRect(Math.min(716,el/60/tot*720),0,4,110);
@@ -328,7 +329,7 @@ function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-k
 function fichier(nom,type,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=nom;document.body.appendChild(a);a.click();a.remove()}
 try{for(const k of["adj","fcm","poids","age"]){const v=localStorage.getItem("velo-"+k);if(v)$(k).value=v}}catch(e){}
 for(const k of["adj","fcm","poids","age"])$(k).onchange=()=>{try{localStorage.setItem("velo-"+k,$(k).value)}catch(e){}};
-$("fin").onclick=()=>{page(false);save();score=0;kcal=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
+$("fin").onclick=()=>{oublier();page(false);save();score=0;kcal=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
 $("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
  const iso=t=>new Date(t).toISOString(),a=r[0],z=r[r.length-1];
  fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>'+(z.k||0)+'</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time>'+position(p.d)+'<AltitudeMeters>'+(p.a||0)+'</AltitudeMeters><DistanceMeters>'+p.d+'</DistanceMeters>'+(p.h?'<HeartRateBpm><Value>'+p.h+'</Value></HeartRateBpm>':'')+'<Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>')};
@@ -351,4 +352,14 @@ function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  $("kmh").textContent=v.toFixed(0);$("rpm").textContent=rpm.toFixed(0);$("km").textContent=dist.toFixed(2);
  track(plan,i,b);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+// sauvegarde de la séance en cours
+let garde=0,choisie=$("s").value;
+function garder(){if(el<=0)return;garde=Date.now();try{localStorage.setItem("velo-encours",JSON.stringify({t:garde,s:$("s").value,el,dist,pos,score,kcal,alt,dprec,rec,courbe}))}catch(e){}}
+function oublier(){try{localStorage.removeItem("velo-encours")}catch(e){}}
+addEventListener("popstate",()=>{if(el>0)garder();run=false;$("go").textContent=el>0?"Reprendre":"Démarrer";page(false)});
+addEventListener("pagehide",garder);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)garder()});
+try{const e=JSON.parse(localStorage.getItem("velo-encours"));
+ if(e&&Date.now()-e.t<12*3600e3){({el,dist,pos,score,kcal,alt,dprec,rec,courbe}=e);$("s").value=choisie=e.s;dk=Math.floor(dist);
+  $("go").textContent="Reprendre";$("msg").textContent="Séance retrouvée ("+Math.floor(el/60)+" min). Reconnectez les capteurs, puis touchez Reprendre."}}catch(e){}
 </script></body></html>
