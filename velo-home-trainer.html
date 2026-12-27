@@ -12,25 +12,26 @@ div.r{display:flex;gap:8px;flex-wrap:wrap;padding:8px}
 button,select{font:inherit;padding:12px;border-radius:8px;border:0;flex:1;background:#fff;color:#17324a}
 button.go{background:#ffd23f;font-weight:700}
 #msg{padding:0 8px 8px;font-size:18px}
-body.plein canvas#c{aspect-ratio:auto;height:56vh}
+body.plein canvas#c{aspect-ratio:auto;height:44vh}
 body:not(.plein) .enrun{display:none!important}
 body.plein .avant{display:none!important}
 body.plein .v b{font-size:24px}
 body.plein .v{font-size:13px;min-width:70px}
-#hud,#pts{display:inline-block!important;margin:0 4px 0 0!important;padding:2px 6px!important;font-size:11px;font-weight:600!important;background:#17324a99!important;vertical-align:top}
+#hud{display:inline-block!important;margin:0 4px 0 0!important;padding:2px 6px!important;font-size:11px;font-weight:600!important;background:#17324a99!important;vertical-align:top}
 #full{font-size:11px;padding:2px 8px!important}
+body.plein .r:has(.v){display:grid;grid-template-columns:repeat(3,1fr);padding:4px 8px}
 </style></head><body><main>
 <div style="position:relative"><canvas id="c"></canvas>
 <video id="vid" muted loop playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover"></video>
 <div style="position:absolute;top:8px;left:8px;right:8px;pointer-events:none"><button id="full" style="float:right;pointer-events:auto;flex:none;padding:6px 10px">⚙</button><div id="hud" style="display:inline-block;background:#17324acc;padding:6px 10px;border-radius:8px;font-weight:700"></div>
-<div id="pts" style="display:inline-block;margin-top:6px;background:#17324acc;padding:4px 10px;border-radius:8px;font-weight:700"></div></div></div>
+</div></div>
 <div style="padding:8px 8px 0"><div id="gt" style="text-align:center;font-weight:700">Cadence</div>
 <div style="position:relative;height:18px;background:#ffffff33;border-radius:9px;overflow:hidden;margin-top:4px"><div id="zone" style="position:absolute;top:0;bottom:0;width:12.5%;background:#3ccf6a;display:none"></div><div id="cur" style="position:absolute;top:0;bottom:0;width:5px;background:#ffd23f"></div></div></div>
 <div id="quiz" style="margin:6px 8px 0;background:#17324acc;padding:6px 10px;border-radius:8px;text-align:center"></div><div id="rep" style="display:flex;gap:8px;margin:6px 8px;pointer-events:auto"><button id="r0"></button><button id="r1"></button></div>
 <div style="padding:0 8px"><canvas id="live" width="720" height="170" style="width:100%;aspect-ratio:auto;background:#0003;border-radius:8px"></canvas><div style="font-size:13px"><span style="color:#ffd23f">● Cadence</span> <span style="color:#3ccf6a">● Objectif</span> <span style="color:#6cc4ff">● Vitesse</span> <span style="color:#ff5a5a">● Cardio</span></div></div>
 <div style="padding:8px 8px 0"><canvas id="plan" width="720" height="110" style="width:100%;aspect-ratio:auto"></canvas><div id="next" style="font-size:14px;margin:4px 0 8px"></div></div>
 <div class="avant" style="padding:8px 8px 0"><label style="display:block;background:#fff;color:#17324a;border-radius:8px;padding:10px;text-align:center;margin-bottom:8px">Utiliser ma vidéo de route<input id="file" type="file" accept="video/*" style="display:none"></label></div>
-<div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">❤ Cardio<b id="bpm">--</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
+<div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">❤ Cardio<b id="bpm">--</b></div><div class="v">⭐ Points<b id="pts">0</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
 <div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
 <div class="r"><select id="s"></select><select id="adj"><option value="-2">Très facile (-2)</option><option value="-1">Facile (-1)</option><option value="0" selected>Normal</option><option value="1">Dur (+1)</option><option value="2">Très dur (+2)</option></select></div>
 <div class="r"><button id="ble">Connecter le capteur</button><button id="hr">Connecter le cardio</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
@@ -76,37 +77,23 @@ $("go").onclick=()=>{run=!run;$("go").textContent=run?"Pause":"Démarrer";naviga
 $("s").onchange=()=>{save();score=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
 
 let gap=0,target=0,mont=0,hill=0,q=null,ans="",qk=-1;
-const ev=[["Où Jésus est-il né ?","À Bethléem"],["Qui a baptisé Jésus ?","Jean le Baptiste"],["Combien Jésus a-t-il choisi d’apôtres ?","Douze"],
-["À Cana, en quoi Jésus change-t-il l’eau ?","En vin"],["Quel apôtre a marché sur l’eau vers Jésus ?","Pierre"],["Combien de pains pour nourrir les 5 000 ?","Cinq"],
-["Qui est monté dans un arbre pour voir Jésus ?","Zachée"],["Qui Jésus ressuscite-t-il à Béthanie ?","Lazare"],["Dans la parabole, qui secourt le blessé ?","Le Samaritain"],
-["Qui a trahi Jésus ?","Judas"],["Combien de fois Pierre a-t-il renié Jésus ?","Trois"],["Qui a aidé à porter la croix ?","Simon de Cyrène"],
-["Quel apôtre a douté de la Résurrection ?","Thomas"],["Combien y a-t-il d’évangiles ?","Quatre"]];
-let iev=Math.floor(Math.random()*ev.length);
-const fin=[["Que signifie OPC ?","Organisme de placement collectif"],["Que mesure la volatilité ?","La dispersion des rendements"],
-["Si les taux montent, le prix d’une obligation à taux fixe…","baisse"],["Que mesure le ratio de Sharpe ?","Le rendement excédentaire par unité de risque"],
-["Un point de base vaut combien ?","0,01 %"],["Que signifie VL pour un fonds ?","Valeur liquidative"],["Que mesure la duration modifiée ?","La sensibilité du prix aux taux"],
-["Bâle III : ratio minimal de fonds propres CET1 (hors coussins) ?","4,5 %"],["Que signifie RWA ?","Actifs pondérés par le risque"],
-["Que mesure le LCR ?","La liquidité à 30 jours"],["Que mesure la tracking error ?","L’écart-type des écarts avec l’indice"],
-["Acheter un call, c’est parier sur…","la hausse du sous-jacent"],["Combien de valeurs dans le CAC 40 ?","40"],["+10 % puis −10 % : performance totale ?","−1 %"]];
-let ifi=Math.floor(Math.random()*fin.length);
-const phy=[["Vitesse de la lumière, environ ?","300 000 km/s"],["Quelle est l’unité de la puissance ?","Le watt"],["Quelle est l’unité de la force ?","Le newton"],
-["À quelle température l’eau pure gèle-t-elle (pression normale) ?","0 °C"],["Gravité à la surface de la Terre ?","Environ 9,81 m/s²"],["Le son se propage-t-il dans le vide ?","Non"],
-["Si la vitesse double, l’énergie cinétique est multipliée par…","4"],["Loi d’Ohm : la tension U est égale à…","R × I"],["Qui a formulé la relativité ?","Einstein"],
-["Sans frottement, une plume et une bille tombent…","à la même vitesse"],["Quelle particule a une charge négative ?","L’électron"],["Un petit pignon à l’arrière rend le pédalage…","plus dur"],
-["À vélo sur le plat, à 35 km/h, le principal frein est…","la résistance de l’air"]];
-let iph=Math.floor(Math.random()*phy.length);
-"Jérusalem|Pierre|Dix|En lait|Jean|Sept|Matthieu|Jacques|Le prêtre|Pilate|Deux|Barabbas|André|Trois".split("|").forEach((w,i)=>ev[i][2]=w);
-"Office de prévision des cours|Le rendement moyen|monte|Les frais annuels|0,1 %|Valeur latente|La durée de vie du fonds|8 %|Rendement sur actifs|La rentabilité à un an|Les frais de gestion|la baisse du sous-jacent|60|0 %".split("|").forEach((w,i)=>fin[i][2]=w);
-"30 000 km/s|Le joule|Le pascal|−10 °C|Environ 5 m/s²|Oui|2|R ÷ I|Newton|la bille avant la plume|Le proton|plus facile|le frottement des pneus".split("|").forEach((w,i)=>phy[i][2]=w);
+const TH=`Seul évangile à raconter la visite des mages ?|Matthieu|Luc;La parabole du fils prodigue se trouve chez…|Luc|Marc;Qui remplace Judas parmi les Douze ?|Matthias|Barnabé;Quel pharisien vient voir Jésus de nuit ?|Nicodème|Gamaliel;Quel grand prêtre interroge Jésus ?|Caïphe|Éli;Qui demande à Pilate le corps de Jésus ?|Joseph d’Arimathie|Simon de Cyrène;Quel est le plus court des évangiles ?|Marc|Jean
+Unité de l’induction magnétique ?|Le tesla|Le weber;La puissance contre l’air varie avec la vitesse…|au cube|au carré;Puissance = couple × …|vitesse angulaire|accélération;Qui a formulé le principe d’incertitude ?|Heisenberg|Schrödinger;Le zéro absolu vaut…|−273,15 °C|−237,15 °C;Rayonnement le plus énergétique ?|Les rayons gamma|Les ultraviolets
+Symbole du tungstène ?|W|Tu;Numéro atomique du carbone ?|6|12;Nombre d’Avogadro ?|6,02×10²³|3,14×10²³;Formule du glucose ?|C₆H₁₂O₆|C₁₂H₂₂O₁₁;Une oxydation est une…|perte d’électrons|prise d’électrons;Gaz le plus abondant dans l’air ?|Le diazote|Le dioxygène
+Capitale de l’Australie ?|Canberra|Sydney;Qui a peint La Jeune Fille à la perle ?|Vermeer|Rembrandt;Année du traité de Maastricht ?|1992|1987;Plus haut sommet d’Afrique ?|Le Kilimandjaro|Le mont Kenya;Cinq Tours de France de suite, 1991-1995 ?|Indurain|Hinault;Plus long fleuve de France ?|La Loire|La Seine
+1 000 € à 5 % composés sur 2 ans ?|1 102,50 €|1 100 €;Après −20 %, quelle hausse pour revenir ?|+25 %|+20 %;Rente perpétuelle de 50 € à 5 % ?|1 000 €|500 €;1 % par mois, taux annuel actuariel ?|12,68 %|12 %;Règle de 72 : à 6 %, un capital double en…|12 ans|16 ans;Le taux qui annule la VAN est le…|TRI|taux sans risque;Dividende à venir 4 €, taux 6 %, croissance 2 % : valeur ?|100 €|66,67 €
+Delta d’un call très dans la monnaie ?|Proche de 1|Proche de 0;Courbe inversée : les taux courts sont…|supérieurs aux longs|inférieurs aux longs;Obligation sous le pair : coupon … au rendement|inférieur|supérieur;Un CDS protège contre le risque…|de défaut|de change;VaR 99 % à 1 jour : dépassée en moyenne…|1 jour sur 100|99 jours sur 100;Ratio d’information : surperformance divisée par…|la tracking error|la volatilité;Ratio de levier minimal Bâle III ?|3 %|8 %`.split("\n").map(l=>l.split(";").map(x=>x.split("|"))),it=TH.map(l=>Math.floor(Math.random()*l.length));
+let nq=Math.floor(Math.random()*7),qa=0,qt=0;
+function suivante(){const k=nq++%7;if(k==6){const c=calc();return[c[0]+" = ?",c[1]]}return[...TH[k][it[k]++%TH[k].length]]}
 let score=0,record=0,pt=0;try{record=+localStorage.getItem("velo-record")||0}catch(e){}
 function choix(){const bon=String(q[1]),faux=q[2]??String(q[1]+[-10,-2,-1,1,2,10][Math.floor(Math.random()*6)]),o=Math.random()<.5?[bon,faux]:[faux,bon];
  o.forEach((v,k)=>{const b=$("r"+k);b.textContent=v;b.disabled=false;b.style.background="#fff";b.style.color="#17324a";
-  b.onclick=()=>{$("r0").disabled=$("r1").disabled=true;const ok=v===bon;if(ok)score+=100;b.style.background=ok?"#3ccf6a":"#e0483e";b.style.color="#fff";
+  b.onclick=()=>{$("r0").disabled=$("r1").disabled=true;const ok=v===bon;qa=performance.now()+2500;if(ok)score+=100;b.style.background=ok?"#3ccf6a":"#e0483e";b.style.color="#fff";
    if(!ok)$("r"+(1-k)).style.background="#3ccf6a";beep(ok?880:220,.25)}})}
 function points(){const t=performance.now();
  if(run&&rpm&&Math.abs(gap)<1.5&&t-pt>=1000){pt=t;score+=10}
  if(!demo&&score>record){record=score;try{localStorage.setItem("velo-record",record)}catch(e){}}
- $("pts").textContent="⭐ "+score}
+ $("pts").textContent=score}
 function calc(){const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),a=r(6,19),b=r(3,9),c=r(2,30);
  return[[a+" × "+b,a*b],[a+" × "+b+" + "+c,a*b+c],[(a*b)+" ÷ "+b+" + "+c,a+c],[a+"² − "+c,a*a-c],["25 % de "+a*8,a*2]][r(0,4)]}
 const T=THREE,R=new T.WebGLRenderer({canvas:$("c"),antialias:true});
@@ -219,8 +206,8 @@ function draw(){
  if(carD!==null){carD+=11*dc;const p=at(carD);car.position.set(p.x-1.5,p.y,p.z);car.rotation.y=Math.atan(at(carD-1).x-at(carD+1).x)/2;if(carD>170)carD=null}
  car.visible=carD!==null;R.render(sc,cam)}
  // habillage : niveau, question, jauge de cadence
- const n=Math.floor(dist);
- if(n!==qk){ans=q?String(q[1]):"";q=n%4==1?calc():n%4==2?[...fin[ifi++%fin.length]]:n%4==3?[...phy[iph++%phy.length]]:[...ev[iev++%ev.length]];if(n%4==1)q[0]+=" = ?";choix();qk=n}
+ const tq=performance.now();
+ if(!q||(qa&&tq>qa)||(run&&tq>qt+60000)){ans=q&&!qa?String(q[1]):"";q=suivante();qa=0;qt=tq;choix()}
  points();
  $("quiz").textContent=q[0]+(ans?"  (réponse précédente : "+ans+")":"");
  // rappel pour boire, toutes les 10 minutes
@@ -261,12 +248,16 @@ function graphe(){const c=$("live").getContext("2d"),n=Math.max(120,courbe.lengt
  [["o","#3ccf6a",3],["v","#6cc4ff",3],["c","#ffd23f",5],["h","#ff5a5a",4]].forEach(([k,col,l])=>{c.strokeStyle=col;c.lineWidth=l;c.beginPath();
   courbe.forEach((p,j)=>{const x=34+j/(n-1)*686,y=165-Math.min(195,p[k]||0)*.82;j?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()})}
 let bpm=0,vuH=0;
+function lire(e){const v=e.target.value,n=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(n){bpm=n;vuH=Date.now()}}
 $("hr").onclick=async()=>{if(!navigator.bluetooth){$("msg").textContent="Bluetooth indisponible ici : ouvrez l’application dans Chrome.";return}
  try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["heart_rate"]}),g=await d.gatt.connect(),
   ch=await (await g.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-  await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);vuH=Date.now()});
-  d.addEventListener("gattserverdisconnected",()=>$("msg").textContent="Cardio déconnecté : reconnectez la montre.");$("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent=e.name==="NotFoundError"&&/service/i.test(e.message)?"Cet appareil ne diffuse pas le cardio : activez la diffusion sur la montre.":"Cardio non connecté : "+e.message}};
-function track(plan,i,b){if(bpm&&Date.now()-vuH>5000)bpm=0;$("bpm").textContent=bpm||"--";annonces(plan,i,b);const now=Date.now();
+  await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",lire);
+  d.addEventListener("gattserverdisconnected",async()=>{$("msg").textContent="Cardio perdu, reconnexion…";
+   for(let n=0;n<20;n++){await new Promise(r=>setTimeout(r,3000));try{const g2=await d.gatt.connect(),c2=await (await g2.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+    await c2.startNotifications();c2.addEventListener("characteristicvaluechanged",lire);$("msg").textContent="Cardio reconnecté.";return}catch(e){}}
+   $("msg").textContent="Cardio déconnecté : reconnectez la montre."});$("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent=e.name==="NotFoundError"&&/service/i.test(e.message)?"Cet appareil ne diffuse pas le cardio : activez la diffusion sur la montre.":"Cardio non connecté : "+e.message}};
+function track(plan,i,b){if(bpm&&Date.now()-vuH>15000)bpm=0;$("bpm").textContent=bpm||"--";annonces(plan,i,b);const now=Date.now();
  if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({h:bpm,c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
  if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
  if(!b)save();
