@@ -74,7 +74,7 @@ $("ble").onclick=async()=>{demo=false;
  catch(e){$("msg").textContent="Connexion impossible : "+e.message}};
 $("demo").onclick=()=>{demo=true;run=true;$("go").textContent="Pause"};
 $("go").onclick=()=>{run=!run;$("go").textContent=run?"Pause":"Démarrer";navigator.wakeLock?.request("screen").catch(()=>{})};
-$("s").onchange=()=>{if(el>30&&!confirm("Abandonner la séance en cours ?")){$("s").value=choisie;return}choisie=$("s").value;oublier();save();score=0;kcal=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
+$("s").onchange=()=>{if(el>30&&!confirm("Abandonner la séance en cours ?")){$("s").value=choisie;return}choisie=$("s").value;oublier();save();score=0;kcal=0;alt=dprec=0;courbe=[];graphe();el=dist=0;q=null;ans="";qk=-1;gap=0};
 
 let gap=0,target=0,mont=0,hill=0,q=null,ans="",qk=-1;
 const TH=`Seul évangile à raconter la visite des mages ?|Matthieu|Luc;La parabole du fils prodigue se trouve chez…|Luc|Marc;Qui remplace Judas parmi les Douze ?|Matthias|Barnabé;Quel pharisien vient voir Jésus de nuit ?|Nicodème|Gamaliel;Quel grand prêtre interroge Jésus ?|Caïphe|Éli;Qui demande à Pilate le corps de Jésus ?|Joseph d’Arimathie|Simon de Cyrène;Quel est le plus court des évangiles ?|Marc|Jean
@@ -209,7 +209,7 @@ for(let i=0;i<7;i++){const c=new T.Sprite(cm);c.position.set(-240+i*80,55+(i%3)*
 $("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const film=$("vid");film.src=URL.createObjectURL(f);film.style.display="block"};
 function draw(){
  const w=$("c").clientWidth,h=$("c").clientHeight||w*.75;if(w&&(w!==shownW||h!==shownH)){shownW=w;shownH=h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
- grade+=(Math.max(0,lvl-3)*.018-grade)*.03;curvy+=(Math.max(0,Math.min(1,(hill-1)/3))-curvy)*.02;const lg=1-.32*curvy;sc.fog.near=22-10*curvy;sc.fog.far=150-85*curvy;
+ grade+=(Math.max(0,lvl-1)*.013-grade)*.03;curvy+=(Math.max(0,Math.min(1,(hill-1)/3))-curvy)*.02;const lg=1-.32*curvy;sc.fog.near=22-10*curvy;sc.fog.far=150-85*curvy;
  for(const k of ribs){for(let i=0;i<N;i++){const d=-6+i*1.5,p=at(d);
    const f=k.r>50?1:lg;k.P.set([p.x+k.l*f,p.y+k.y,p.z,p.x+k.r*f,p.y+k.y,p.z],i*6);k.U.set([0,(pos+d)/6,(k.r-k.l)/6,(pos+d)/6],i*4)}
   k.g.attributes.position.needsUpdate=k.g.attributes.uv.needsUpdate=true}
@@ -260,7 +260,7 @@ function draw(){
  const boire=el>=600&&el%600<15,k=Math.floor(el/600);
  if(boire){$("quiz").textContent="💧 Pensez à boire quelques gorgées d’eau";if(k!==bu){bu=k;navigator.vibrate?.([300,150,300])}}else if(el<600)bu=0;
  $("quiz").style.background=boire?"#1565c0":"#17324acc";
- if(lvl)$("hud").textContent="Niv. "+lvl+" · "+(lvl<4?"Plat":(lvl<6?"Côte ":"Montagne ")+Math.round(grade*100)+" %")+(cafe.visible?" · ☕ Café":"")+(reste>0&&reste<120?" · Arrivée : "+MON[im%3].nom:"")+(!rpm?"":Math.abs(gap)<1.5?" · dans sa roue":gap>0?" · il est à "+Math.round(gap)+" m devant":" · vous le rattrapez");
+ if(lvl)$("hud").textContent="Niv. "+lvl+" · "+(lvl<2?"Plat":(lvl<4?"Faux plat ":lvl<6?"Côte ":"Montagne ")+Math.round(grade*100)+" %")+" · D+ "+Math.round(alt)+" m"+(cafe.visible?" · ☕ Café":"")+(reste>0&&reste<120?" · Arrivée : "+MON[im%3].nom:"")+(!rpm?"":Math.abs(gap)<1.5?" · dans sa roue":gap>0?" · il est à "+Math.round(gap)+" m devant":" · vous le rattrapez");
  $("zone").style.left=(target-5-40)/.8+"%";$("zone").style.display=target?"block":"none";
  $("cur").style.left=Math.max(0,Math.min(99,(rpm-40)/.8))+"%";
  const e=rpm-target;$("gt").textContent=!target?"Cadence":!rpm?"Objectif "+target+" tr/min":Math.abs(e)<=5?"Parfait : "+Math.round(rpm)+" tr/min":(e<0?"Accélérez":"Ralentissez")+" : "+Math.round(rpm)+" / "+target;
@@ -301,25 +301,29 @@ $("hr").onclick=async()=>{if(!navigator.bluetooth){$("msg").textContent="Bluetoo
  try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["heart_rate"]}),g=await d.gatt.connect(),
   ch=await (await g.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
   await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",lire);
-  d.addEventListener("gattserverdisconnected",async()=>{$("msg").textContent="Cardio perdu, reconnexion…";
-   for(let n=0;n<20;n++){await new Promise(r=>setTimeout(r,3000));try{const g2=await d.gatt.connect(),c2=await (await g2.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-    await c2.startNotifications();c2.addEventListener("characteristicvaluechanged",lire);$("msg").textContent="Cardio reconnecté.";return}catch(e){}}
-   $("msg").textContent="Cardio déconnecté : reconnectez la montre."});montre=d;vuH=Date.now();$("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent=e.name==="NotFoundError"&&/service/i.test(e.message)?"Cet appareil ne diffuse pas le cardio : activez la diffusion sur la montre.":"Cardio non connecté : "+e.message}};
+  d.addEventListener("gattserverdisconnected",()=>rebrancher(d));montre=d;vuH=Date.now();$("msg").textContent="Cardio connecté."}catch(e){$("msg").textContent=e.name==="NotFoundError"&&/service/i.test(e.message)?"Cet appareil ne diffuse pas le cardio : activez la diffusion sur la montre.":"Cardio non connecté : "+e.message}};
 let reste=0,kcal=0,kt=0;
 // estimation : d'après le cardio (formule de Keytel, homme), sinon d'après la résistance
 function depense(){const kg=+$("poids").value||75,an=+$("age").value||40;
  return bpm>=90?Math.max(0,(-55.0969+.6309*bpm+.1988*kg+.2017*an)/4.184):(3.5+lvl*.8)*3.5*kg/200}
 let alt=0,dprec=0;
-function altitude(d){const dd=Math.max(0,d-dprec);dprec=d;alt=Math.max(0,alt+dd*(lvl>3?(lvl-3)*.018:-.03));return+alt.toFixed(1)}
+function altitude(d){const dd=Math.max(0,d-dprec);dprec=d;alt+=dd*Math.max(0,lvl-1)*.013;return+alt.toFixed(1)}
 // parcours virtuel : boucle de 12,5 km dans la baie du Mont-Saint-Michel
 function position(d){const a=d/1990,lat=48.66-1990*Math.cos(a)/111320,lon=-1.512+1990*Math.sin(a)/(111320*Math.cos(48.66*Math.PI/180));
  return'<Position><LatitudeDegrees>'+lat.toFixed(6)+'</LatitudeDegrees><LongitudeDegrees>'+lon.toFixed(6)+'</LongitudeDegrees></Position>'}
+let essai=false;
+async function rebrancher(d){if(essai)return;essai=true;$("msg").textContent="Cardio perdu, reconnexion…";
+ while(montre===d){try{const g=await d.gatt.connect(),c=await (await g.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+   await c.startNotifications();c.addEventListener("characteristicvaluechanged",lire);vuH=Date.now();$("msg").textContent="Cardio reconnecté.";break}
+  catch(e){await new Promise(r=>setTimeout(r,4000))}}
+ essai=false}
+$("bpm").parentNode?.addEventListener?.("click",()=>{if(montre){montre.gatt.disconnect();rebrancher(montre)}});
 function veille(){if(!montre)return"";const s=Math.round((Date.now()-vuH)/1000);
  if(s>20&&montre.gatt.connected&&Date.now()-relance>30000){relance=Date.now();coupures++;montre.gatt.disconnect()}
  return s>5?"muet "+s+" s":""}
-function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-kt>=1000){kt=Date.now();kcal+=depense()/60}$("kcal").textContent=Math.round(kcal);reste=b?plan.reduce((t,p)=>t+p[0]*60,0)-el:0;if(bpm&&Date.now()-vuH>15000)bpm=0;const z=bpm?zone(bpm):0;$("bpm").textContent=muet||(bpm?bpm+" Z"+z:"--");$("bpm").style.fontSize=muet?"15px":"";$("bpm").style.color=["#fff","#cfd8e3","#6cc4ff","#3ccf6a","#f29a38","#ff5a5a"][z];annonces(plan,i,b);const now=Date.now();
+function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-kt>=1000){kt=Date.now();kcal+=depense()/60;altitude(Math.round(dist*1000))}$("kcal").textContent=Math.round(kcal);reste=b?plan.reduce((t,p)=>t+p[0]*60,0)-el:0;if(bpm&&Date.now()-vuH>15000)bpm=0;const z=bpm?zone(bpm):0;$("bpm").textContent=muet||(bpm?bpm+" Z"+z:"--");$("bpm").style.fontSize=muet?"15px":"";$("bpm").style.color=["#fff","#cfd8e3","#6cc4ff","#3ccf6a","#f29a38","#ff5a5a"][z];annonces(plan,i,b);const now=Date.now();
  if(run&&b&&now-gt0>=1000){gt0=now;courbe.push({h:bpm,c:rpm,o:b[2],v:kmh||rpm*.33});graphe()}
- if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),a:altitude(Math.round(dist*1000)),k:Math.round(kcal),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
+ if(run&&b&&!demo&&(rpm||kmh)&&now-tick>=1000){tick=now;seance=$("s").value;rec.push({t:now,d:Math.round(dist*1000),a:+alt.toFixed(1),k:Math.round(kcal),h:bpm,c:Math.round(rpm),v:kmh||rpm*.33})}
  if(!b){oublier();save()}
  else if(Date.now()-garde>5000)garder();
  const c=$("plan").getContext("2d"),tot=plan.reduce((t,p)=>t+p[0],0);c.clearRect(0,0,720,110);let u=0;
@@ -329,10 +333,10 @@ function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-k
 function fichier(nom,type,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=nom;document.body.appendChild(a);a.click();a.remove()}
 try{for(const k of["adj","fcm","poids","age"]){const v=localStorage.getItem("velo-"+k);if(v)$(k).value=v}}catch(e){}
 for(const k of["adj","fcm","poids","age"])$(k).onchange=()=>{try{localStorage.setItem("velo-"+k,$(k).value)}catch(e){}};
-$("fin").onclick=()=>{oublier();page(false);save();score=0;kcal=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
+$("fin").onclick=()=>{oublier();page(false);save();score=0;kcal=0;alt=dprec=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
 $("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
  const iso=t=>new Date(t).toISOString(),a=r[0],z=r[r.length-1];
- fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>'+(z.k||0)+'</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time>'+position(p.d)+'<AltitudeMeters>'+(p.a||0)+'</AltitudeMeters><DistanceMeters>'+p.d+'</DistanceMeters>'+(p.h?'<HeartRateBpm><Value>'+p.h+'</Value></HeartRateBpm>':'')+'<Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>')};
+ fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>'+(z.k||0)+'</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time>'+position(p.d)+'<AltitudeMeters>'+(p.a||0)+'</AltitudeMeters><DistanceMeters>'+p.d+'</DistanceMeters>'+(p.h?'<HeartRateBpm><Value>'+p.h+'</Value></HeartRateBpm>':'')+'<Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap><Creator xsi:type="Device_t"><Name>Home trainer virtuel with barometer</Name><UnitId>0</UnitId><ProductID>0</ProductID></Creator></Activity></Activities></TrainingCenterDatabase>')};
 function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  if(demo){rpm=85;kmh=28}else{if(now-seenC>2500)rpm=0;if(now-seenW>2500)kmh=0}
  // en mode cadence, la vitesse est estimée (5,5 m par tour de pédale)
