@@ -35,7 +35,7 @@ body.plein .r:has(.v){display:grid;grid-template-columns:repeat(4,1fr);padding:4
 <div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
 <div class="r"><select id="s"></select><select id="adj"><option value="0">Débutant</option><option value="1" selected>Intermédiaire</option><option value="2">Expert</option></select><div style="flex-basis:100%">Poids (kg) <input id="poids" type="number" inputmode="numeric" value="75" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"> Âge <input id="age" type="number" inputmode="numeric" value="40" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"></div><div style="flex-basis:100%">Fréquence cardiaque max <input id="fcm" type="number" inputmode="numeric" value="175" style="font:inherit;width:90px;padding:8px;border-radius:8px;border:0"></div></div>
 <div class="r"><button id="ble">Connecter le capteur</button><button id="hr">Connecter le cardio</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
-<div class="r"><button id="fin">Terminer la séance</button></div><div class="r"><button id="tcx">Fichier Strava (TCX)</button></div>
+<div class="r"><button id="fin">Terminer la séance</button></div><div class="r"><button id="tcx">Fichier Strava (GPX)</button></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -335,8 +335,9 @@ try{for(const k of["adj","fcm","poids","age"]){const v=localStorage.getItem("vel
 for(const k of["adj","fcm","poids","age"])$(k).onchange=()=>{try{localStorage.setItem("velo-"+k,$(k).value)}catch(e){}};
 $("fin").onclick=()=>{oublier();page(false);save();score=0;kcal=0;alt=dprec=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
 $("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
- const iso=t=>new Date(t).toISOString(),a=r[0],z=r[r.length-1];
- fichier("seance-"+iso(a.t).slice(0,10)+".tcx","application/vnd.garmin.tcx+xml",'<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>'+iso(a.t)+'</Id><Lap StartTime="'+iso(a.t)+'"><TotalTimeSeconds>'+r.length+'</TotalTimeSeconds><DistanceMeters>'+z.d+'</DistanceMeters><Calories>'+(z.k||0)+'</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+r.map(p=>'<Trackpoint><Time>'+iso(p.t)+'</Time>'+position(p.d)+'<AltitudeMeters>'+(p.a||0)+'</AltitudeMeters><DistanceMeters>'+p.d+'</DistanceMeters>'+(p.h?'<HeartRateBpm><Value>'+p.h+'</Value></HeartRateBpm>':'')+'<Cadence>'+Math.min(254,p.c)+'</Cadence></Trackpoint>').join("")+'</Track></Lap><Creator xsi:type="Device_t"><Name>Home trainer virtuel with barometer</Name><UnitId>0</UnitId><ProductID>0</ProductID></Creator></Activity></Activities></TrainingCenterDatabase>')};
+ const iso=t=>new Date(t).toISOString();
+ fichier("seance-"+iso(r[0].t).slice(0,10)+".gpx","application/gpx+xml",'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Home trainer virtuel with barometer" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>Home trainer virtuel</name><type>VirtualRide</type><trkseg>'+r.map(p=>{const d=p.d/1990,lat=48.66-1990*Math.cos(d)/111320,lon=-1.512+1990*Math.sin(d)/(111320*Math.cos(48.66*Math.PI/180));
+  return'<trkpt lat="'+lat.toFixed(6)+'" lon="'+lon.toFixed(6)+'"><ele>'+(p.a||0)+'</ele><time>'+iso(p.t)+'</time><extensions><gpxtpx:TrackPointExtension>'+(p.h?'<gpxtpx:hr>'+p.h+'</gpxtpx:hr>':'')+'<gpxtpx:cad>'+Math.min(254,p.c)+'</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>'}).join("")+'</trkseg></trk></gpx>')};
 function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  if(demo){rpm=85;kmh=28}else{if(now-seenC>2500)rpm=0;if(now-seenW>2500)kmh=0}
  // en mode cadence, la vitesse est estimée (5,5 m par tour de pédale)
