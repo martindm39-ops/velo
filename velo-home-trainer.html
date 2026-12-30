@@ -33,7 +33,7 @@ body.plein .r:has(.v){display:grid;grid-template-columns:repeat(4,1fr);padding:4
 <div class="avant" style="padding:8px 8px 0"><label style="display:block;background:#fff;color:#17324a;border-radius:8px;padding:10px;text-align:center;margin-bottom:8px">Utiliser ma vidéo de route<input id="file" type="file" accept="video/*" style="display:none"></label></div>
 <div class="r"><div class="v">Vitesse km/h<b id="kmh">0</b></div><div class="v">Cadence<b id="rpm">0</b></div><div class="v">❤ Cardio<b id="bpm">--</b></div><div class="v">⭐ Points<b id="pts">0</b></div><div class="v">Kcal<b id="kcal">0</b></div><div class="v">Distance km<b id="km">0.00</b></div><div class="v">Reste<b id="t">--</b></div></div>
 <div id="msg">Choisissez une séance, connectez le capteur, puis démarrez.</div>
-<div class="r"><select id="s"></select><select id="adj"><option value="0">Débutant</option><option value="1" selected>Intermédiaire</option><option value="2">Expert</option></select><div style="flex-basis:100%">Poids (kg) <input id="poids" type="number" inputmode="numeric" value="75" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"> Âge <input id="age" type="number" inputmode="numeric" value="40" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"></div><div style="flex-basis:100%">Fréquence cardiaque max <input id="fcm" type="number" inputmode="numeric" value="175" style="font:inherit;width:90px;padding:8px;border-radius:8px;border:0"></div></div>
+<div class="r"><select id="s"></select><select id="adj"><option value="0">Débutant</option><option value="1" selected>Intermédiaire</option><option value="2">Expert</option></select><div style="flex-basis:100%">Vitesse sur le plat à suivre (km/h) <input id="vref" type="number" inputmode="numeric" value="25" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"></div><div style="flex-basis:100%">Poids (kg) <input id="poids" type="number" inputmode="numeric" value="75" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"> Âge <input id="age" type="number" inputmode="numeric" value="40" style="font:inherit;width:80px;padding:8px;border-radius:8px;border:0"></div><div style="flex-basis:100%">Fréquence cardiaque max <input id="fcm" type="number" inputmode="numeric" value="175" style="font:inherit;width:90px;padding:8px;border-radius:8px;border:0"></div></div>
 <div class="r"><button id="ble">Connecter le capteur</button><button id="hr">Connecter le cardio</button><button id="go" class="go">Démarrer</button><button id="demo">Démo sans capteur</button></div>
 <div class="r"><button id="fin">Terminer la séance</button></div><div class="r"><button id="tcx">Fichier Strava (GPX)</button></div>
 </main>
@@ -62,13 +62,13 @@ for(const k in S)$("s").add(new Option(k,k));
 let kmh=0,rpm=0,dist=0,pos=0,el=0,run=false,demo=false,last=performance.now(),leg=0,prevW,prevC,seenW=0,seenC=0,lvl=0;
 function rate(prev,n,t,mod){if(!prev)return null;const dn=(n-prev[0]+mod)%mod,dt=((t-prev[1]+65536)%65536)/1024;return dt&&dn&&dn<60?dn/dt:null}
 function data(e){const d=e.target.value,f=d.getUint8(0);let i=1,now=performance.now();
- if(f&1){const n=d.getUint32(i,true),t=d.getUint16(i+4,true),r=rate(prevW,n,t,4294967296);if(r){kmh=r*2.105*3.6;seenW=now}prevW=[n,t];i+=6}
+ if(f&1){const n=d.getUint32(i,true),t=d.getUint16(i+4,true),r=rate(prevW,n,t,4294967296);if(r){kmh=r*2.096*3.6;seenW=now}prevW=[n,t];i+=6}
  if(f&2){const n=d.getUint16(i,true),t=d.getUint16(i+2,true),r=rate(prevC,n,t,65536);if(r){rpm=r*60;seenC=now}prevC=[n,t]}}
 $("ble").onclick=async()=>{demo=false;
  if(!navigator.bluetooth){$("msg").textContent="Bluetooth indisponible ici : Chrome (Android/PC) ou Bluefy (iPhone).";return}
  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:["cycling_speed_and_cadence"]}]});
  const g=await dev.gatt.connect(),sv=await g.getPrimaryService("cycling_speed_and_cadence"),ch=await sv.getCharacteristic("csc_measurement");
- prevW=prevC=null;await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",data);
+ prevW=prevC=null;seenC=seenW=0;await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",data);
  $("msg").textContent="Capteur connecté. Pédalez !";
  dev.addEventListener("gattserverdisconnected",()=>$("msg").textContent="Capteur déconnecté : reconnectez-le.")}
  catch(e){$("msg").textContent="Connexion impossible : "+e.message}};
@@ -92,7 +92,7 @@ function choix(){const bon=String(q[1]),faux=q[2]??String(q[1]+[-10,-2,-1,1,2,10
    if(!ok)$("r"+(1-k)).style.background="#3ccf6a";beep(ok?880:220,.25)}})}
 function points(){const t=performance.now();
  const mult=[1,1.5,2][+$("adj").value]||1;
- if(run&&rpm&&t-pt>=1000){pt=t;score+=Math.round(lvl*mult*(Math.abs(gap)<1.5?2:1))}
+ if(run&&(rpm||kmh)&&t-pt>=1000){pt=t;score+=Math.round(lvl*mult*(Math.abs(gap)<1.5?2:1))}
  const kmf=Math.floor(dist);if(kmf>dk)score+=Math.round((kmf-dk)*100*mult);dk=kmf;
  if(!demo&&score>record){record=score;try{localStorage.setItem("velo-record",record)}catch(e){}}
  $("pts").textContent=score}
@@ -207,6 +207,7 @@ for(const [a,b,r] of[[70,80,34],[115,58,46],[165,70,40],[200,88,26],[130,90,36]]
 const cm=new T.SpriteMaterial({map:new T.CanvasTexture(cc),fog:false});
 for(let i=0;i<7;i++){const c=new T.Sprite(cm);c.position.set(-240+i*80,55+(i%3)*18,-320);c.scale.set(80,40,1);sc.add(c)}
 $("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const film=$("vid");film.src=URL.createObjectURL(f);film.style.display="block"};
+const vitesseSeule=()=>!demo&&!seenC&&seenW>0,vcible=()=>(+$("vref").value||25)*(1-Math.max(0,lvl-2)*.06);
 function draw(){
  const w=$("c").clientWidth,h=$("c").clientHeight||w*.75;if(w&&(w!==shownW||h!==shownH)){shownW=w;shownH=h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  grade+=(Math.max(0,lvl-1)*.013-grade)*.03;curvy+=(Math.max(0,Math.min(1,(hill-1)/3))-curvy)*.02;const lg=1-.32*curvy;sc.fog.near=22-10*curvy;sc.fog.far=150-85*curvy;
@@ -260,10 +261,13 @@ function draw(){
  const boire=el>=600&&el%600<15,k=Math.floor(el/600);
  if(boire){$("quiz").textContent="💧 Pensez à boire quelques gorgées d’eau";if(k!==bu){bu=k;navigator.vibrate?.([300,150,300])}}else if(el<600)bu=0;
  $("quiz").style.background=boire?"#1565c0":"#17324acc";
- if(lvl)$("hud").textContent="Niv. "+lvl+" · "+(lvl<2?"Plat":(lvl<4?"Faux plat ":lvl<6?"Côte ":"Montagne ")+Math.round(grade*100)+" %")+" · D+ "+Math.round(alt)+" m"+(cafe.visible?" · ☕ Café":"")+(reste>0&&reste<120?" · Arrivée : "+MON[im%3].nom:"")+(!rpm?"":Math.abs(gap)<1.5?" · dans sa roue":gap>0?" · il est à "+Math.round(gap)+" m devant":" · vous le rattrapez");
+ if(lvl)$("hud").textContent="Niv. "+lvl+" · "+(lvl<2?"Plat":(lvl<4?"Faux plat ":lvl<6?"Côte ":"Montagne ")+Math.round(grade*100)+" %")+" · D+ "+Math.round(alt)+" m"+(cafe.visible?" · ☕ Café":"")+(reste>0&&reste<120?" · Arrivée : "+MON[im%3].nom:"")+(!rpm&&!kmh?"":Math.abs(gap)<1.5?" · dans sa roue":gap>0?" · il est à "+Math.round(gap)+" m devant":" · vous le rattrapez");
  $("zone").style.left=(target-5-40)/.8+"%";$("zone").style.display=target?"block":"none";
  $("cur").style.left=Math.max(0,Math.min(99,(rpm-40)/.8))+"%";
  const e=rpm-target;$("gt").textContent=!target?"Cadence":!rpm?"Objectif "+target+" tr/min":Math.abs(e)<=5?"Parfait : "+Math.round(rpm)+" tr/min":(e<0?"Accélérez":"Ralentissez")+" : "+Math.round(rpm)+" / "+target;
+ const vs=vitesseSeule();$("zone").style.width=vs?"6%":"12.5%";
+ if(vs&&target){const v=vcible(),d=kmh-v;$("zone").style.left=(v-1.5)*2+"%";$("cur").style.left=Math.min(99,kmh*2)+"%";
+  $("gt").textContent=(Math.abs(d)<=1.5?"Parfait":d<0?"Accélérez":"Ralentissez")+" : "+kmh.toFixed(0)+" / "+v.toFixed(0)+" km/h"}
 }
 
 let said="";
@@ -331,8 +335,8 @@ function track(plan,i,b){const muet=veille();if(run&&b&&(rpm||kmh)&&Date.now()-k
  c.fillStyle="#fff";c.fillRect(Math.min(716,el/60/tot*720),0,4,110);
  $("next").textContent="À venir : "+(plan.slice(i+1,i+4).map(p=>p[3]+" "+(p[0]<1?p[0]*60+" s":p[0]+" min")+" (niv. "+p[1]+")").join(" → ")||"fin de séance")}
 function fichier(nom,type,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=nom;document.body.appendChild(a);a.click();a.remove()}
-try{for(const k of["adj","fcm","poids","age"]){const v=localStorage.getItem("velo-"+k);if(v)$(k).value=v}}catch(e){}
-for(const k of["adj","fcm","poids","age"])$(k).onchange=()=>{try{localStorage.setItem("velo-"+k,$(k).value)}catch(e){}};
+try{for(const k of["adj","fcm","poids","age","vref"]){const v=localStorage.getItem("velo-"+k);if(v)$(k).value=v}}catch(e){}
+for(const k of["adj","fcm","poids","age","vref"])$(k).onchange=()=>{try{localStorage.setItem("velo-"+k,$(k).value)}catch(e){}};
 $("fin").onclick=()=>{oublier();page(false);save();score=0;kcal=0;alt=dprec=0;courbe=[];graphe();run=false;el=dist=gap=0;qk=-1;q=null;ans="";$("go").textContent="Démarrer"};
 $("tcx").onclick=()=>{const r=store.last;if(!r.length){$("msg").textContent="Terminez d’abord une séance avec le capteur.";return}
  const iso=t=>new Date(t).toISOString();
@@ -348,6 +352,7 @@ function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;
  leg+=(rpm||v*3)/60*6.283*dt;
  target=b?b[2]:0;
  if(run&&b&&(rpm||seenC)){const e=b[2]-rpm;gap=Math.abs(e)<=3?gap*(1-dt*.5):Math.max(-4,Math.min(40,gap+(e-Math.sign(e)*3)/60*5.5*dt))}
+ if(run&&b&&vitesseSeule()){const e=vcible()-kmh;gap=Math.abs(e)<=1.5?gap*(1-dt*.5):Math.max(-4,Math.min(40,gap+(e-Math.sign(e)*1.5)/3.6*dt))}
  if(b){lvl=b[1];hill+=((lvl<4?0:lvl<6?lvl-1.5:lvl-1)-hill)*dt;mont+=((lvl>=6)-mont)*dt;
   const left=Math.ceil(acc-el),next=plan[i+1];
   const m=b[3]+" – molette sur "+lvl+", cadence "+b[2]+(rpm?(rpm<b[2]-7?" (accélérez)":rpm>b[2]+7?" (ralentissez)":" (parfait)"):"")+(left<=10&&next?". Ensuite : "+next[3]:"");
