@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pouls au doigt</title>
+<meta name="claude:search" content="Application qui estime le rythme cardiaque avec la caméra et la lampe du téléphone. On pose le doigt sur l’objectif et la courbe du pouls s’affiche avec les battements par minute. Cardiofréquencemètre, moniteur de pouls.">
+<style>
+:root{color-scheme:light;--bg:#f3f6f7;--fg:#14242b;--mut:#536870;--red:#c81e45;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1a1f;--fg:#e8f0f2;--mut:#9db2ba;--red:#ff5c7d;--card:#172830}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a1f;--fg:#e8f0f2;--mut:#9db2ba;--red:#ff5c7d;--card:#172830}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:1.25rem;text-align:center}
+h1{font-size:1.25rem;margin:0}
+#bpm{font-size:6rem;font-weight:700;line-height:1.1;color:var(--red);font-variant-numeric:tabular-nums}
+p{color:var(--mut);margin:.5rem 0}
+canvas.g{width:100%;height:120px;background:var(--card);border-radius:12px}
+button{width:100%;padding:1rem;margin:1rem 0;border:0;border-radius:12px;background:var(--red);color:var(--card);font:600 1.1rem system-ui,sans-serif}
+small{color:var(--mut);display:block}
+</style></head><body><main>
+<h1>Pouls au doigt</h1>
+<div id="bpm">--</div><p>battements par minute</p>
+<canvas class="g" id="g" width="600" height="200"></canvas>
+<p id="msg" role="status">Touchez « Mesurer », puis couvrez l’objectif arrière et la lampe avec l’index, sans appuyer fort.</p>
+<button id="b">Mesurer</button>
+<small>Estimation indicative, ce n’est pas un appareil médical. En cas de malaise, de douleur dans la poitrine ou d’essoufflement inhabituel, appelez le 15 ou le 112.</small>
+<video id="v" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0"></video>
+</main><script>
+const $=id=>document.getElementById(id),v=$('v'),g=$('g').getContext('2d');
+const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});
+let stream,run=false,data=[],recent=[],last=0,torch=false;
+const say=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
+function stop(t){run=false;stream&&stream.getTracks().forEach(k=>k.stop());stream=null;$('b').textContent='Mesurer';if(t)say(t)}
+$('b').onclick=async()=>{
+ if(run)return stop('Mesure arrêtée.');
+ $('b').disabled=true;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:320}},audio:false});
+  v.srcObject=stream;await v.play();
+  torch=false;
+  try{const t=stream.getVideoTracks()[0];await t.applyConstraints({advanced:[{torch:true}]});torch=!!t.getSettings().torch}catch(e){}
+  run=true;data=[];recent=[];$('bpm').textContent='--';$('b').textContent='Arrêter';loop();
+ }catch(e){stop('Caméra indisponible ici. Ouvrez cette page dans Chrome (pas dans l’application Claude) et autorisez la caméra.')}
+ $('b').disabled=false;
+};
+function loop(){
+ if(!run)return;requestAnimationFrame(loop);
+ const now=performance.now();if(now-last<30)return;last=now;
+ x.drawImage(v,0,0,32,32);const d=x.getImageData(0,0,32,32).data;
+ let r=0,gr=0;for(let i=0;i<d.length;i+=4){r+=d[i];gr+=d[i+1]}r/=1024;gr/=1024;
+ if(r<60||r<gr*1.6){data=[];recent=[];$('bpm').textContent='--';g.clearRect(0,0,600,200);
+  return say(torch?'Posez le doigt sur l’objectif et la lampe.':'Lampe non commandée : allumez la lampe torche ou placez le doigt face à une forte lumière.')}
+ data.push([now,r]);while(now-data[0][0]>10000)data.shift();
+ analyse();
+}
+let calc=0;
+function analyse(){
+ const t0=data[0][0],span=(data.at(-1)[0]-t0)/1000;
+ if(span<2)return say('Ne bougez plus…');
+ const s=[];let j=0;
+ for(let t=0;t<=span;t+=1/30){const T=t0+t*1000;while(j<data.length-2&&data[j+1][0]<T)j++;
+  const[a,b]=[data[j],data[j+1]];s.push(a[1]+(b[1]-a[1])*(T-a[0])/(b[0]-a[0]||1))}
+ const avg=(a,i,w)=>{let m=0,n=0;for(let k=Math.max(0,i-w);k<=Math.min(a.length-1,i+w);k++){m+=a[k];n++}return m/n};
+ const h=s.map((_,i)=>avg(s,i,2)-avg(s,i,18));
+ draw(h.slice(-180));
+ if(span<6)return say('Mesure en cours, restez immobile…');
+ if(data.at(-1)[0]-calc<1000)return;calc=data.at(-1)[0];
+ const ac=[];for(let L=8;L<=46;L++){let p=0,a=0,b=0;for(let i=L;i<h.length;i++){p+=h[i]*h[i-L];a+=h[i]**2;b+=h[i-L]**2}ac[L]=p/Math.sqrt(a*b||1)}
+ const peaks=[];for(let L=9;L<46;L++)if(ac[L]>ac[L-1]&&ac[L]>=ac[L+1])peaks.push(L);
+ const max=Math.max(...peaks.map(L=>ac[L]));
+ if(!(max>.4)){recent=[];$('bpm').textContent='--';return say('Signal trop faible : appuyez moins fort et ne bougez pas.')}
+ const L=peaks.find(L=>ac[L]>=.85*max);
+ const o=.5*(ac[L-1]-ac[L+1])/(ac[L-1]-2*ac[L]+ac[L+1]||1);
+ recent.push(1800/(L+o));if(recent.length>5)recent.shift();
+ const m=[...recent].sort((a,b)=>a-b)[recent.length>>1];
+ $('bpm').textContent=Math.round(m);
+ say(recent.length<5?'Affinage de la mesure…':'Mesure stable. Vous pouvez retirer le doigt après lecture.');
+}
+function draw(h){
+ const m=Math.max(...h.map(Math.abs),.3);
+ g.clearRect(0,0,600,200);g.strokeStyle=getComputedStyle(document.body).getPropertyValue('--red');g.lineWidth=4;g.beginPath();
+ h.forEach((y,i)=>g.lineTo(i*600/179,100+y/m*85));g.stroke();
+}
+document.addEventListener('visibilitychange',()=>document.hidden&&run&&stop('Mesure arrêtée.'));
+</script></body></html>
